@@ -1,63 +1,62 @@
 import { useState } from 'react';
+import { PlayerSide } from '@kamisado/engine';
+import { Board } from '../components/Board.js';
+import { GameLayout, PanelHeader } from '../components/GameLayout.js';
 import { Icon } from '../components/ui/Icon.js';
-import { LessonBoard } from '../tutorial/LessonBoard.js';
-import {
-  colorLockScenario,
-  deadlockScenario,
-  dragonsStepScenario,
-  stymieScenario,
-  sumoScenario,
-} from '../tutorial/scenarios.js';
+import { colorLockScenario, deadlockScenario, dragonsStepScenario, stymieScenario, sumoScenario } from '../tutorial/scenarios.js';
 
 interface Lesson {
   title: string;
   body: string[];
+  /** Only matters in a Sumo series. */
+  seriesOnly?: boolean;
   board: () => { state: ReturnType<typeof dragonsStepScenario>['state']; legal?: ReturnType<typeof dragonsStepScenario>['legal'] };
 }
 
 const LESSONS: Lesson[] = [
   {
-    title: "1. The Dragon's Step",
+    title: 'How towers move',
     body: [
-      'Every tower moves any distance in a straight line: forward, or diagonally forward-left / forward-right.',
-      'Backward and sideways moves are never legal, and towers cannot jump over other pieces.',
-      'Below, the Red tower\'s three open lines are highlighted - watch how each stops the moment a square is occupied.',
+      'Every tower moves any distance in a straight line: straight ahead, or diagonally ahead to the left or right.',
+      'Towers never move backwards or sideways, and they cannot jump over other towers.',
+      'The Red tower’s three open lines are marked on the board. Each line stops at the first occupied square.',
     ],
     board: dragonsStepScenario,
   },
   {
-    title: '2. The Color Lock',
+    title: 'The colour lock',
     body: [
-      "After the opening move, you don't choose which tower to move - the color of the square your opponent just landed on decides for you.",
-      'Black just slid a tower onto a Green square, so Gold must move the Green tower now (its only legal options are highlighted).',
-      'If that tower has no legal move at all, that is the Stymie rule, covered next.',
+      'After the first move you don’t choose which tower to move. The colour of the square your opponent just landed on decides for you.',
+      'Black just moved onto a green square, so Gold must move its Green tower now. Its legal moves are marked.',
+      'Reach your opponent’s home row with any tower to win.',
     ],
     board: colorLockScenario,
   },
   {
-    title: '3. The Stymie (Pass)',
+    title: 'Blocked towers pass',
     body: [
-      "Gold's Blue tower is boxed in on all three forward lines - it has zero legal moves.",
-      'When that happens the turn is automatically forfeited: the tower stays put, and Black immediately moves again.',
-      "Black's next tower is decided by the color of the square the stuck Blue tower is standing on - not by free choice.",
+      'Gold’s Blue tower is boxed in on all three forward lines, so it has no legal move.',
+      'When that happens the turn is skipped: the tower stays where it is and Black moves again.',
+      'Black’s next tower is set by the colour of the square the stuck Blue tower stands on.',
     ],
     board: stymieScenario,
   },
   {
-    title: '4. Deadlocks',
+    title: 'Deadlock',
     body: [
-      'Sometimes a chain of forced passes loops forever: Gold cannot move, so Black is forced by the Color Lock into a tower that also cannot move, which points right back at Gold.',
-      'When the same impasse repeats, the round ends immediately in a deadlock.',
-      'The player who made the LAST real, physical move before the loop started is judged to have caused it, and loses the round.',
+      'Sometimes blocked towers point at each other in a loop and nobody can move.',
+      'When that happens the round ends at once.',
+      'The player who made the last real move before the loop caused it, and loses.',
     ],
     board: deadlockScenario,
   },
   {
-    title: '5. The Way of the Sumo',
+    title: 'Sumo towers',
+    seriesOnly: true,
     body: [
-      'Reach the opponent\'s home row and your tower earns a Sumo Ring, gaining the power to push - at the cost of a shorter movement range (Single: 5 squares, Double: 3, Triple: just 1).',
-      "Below, Black's Single Sumo can shove the Gold tower directly ahead of it straight back by one square, as long as the square behind it is empty.",
-      'A Sumo can never push diagonally, never push a piece off its own home row, and never push an equal-or-higher-ranked Sumo.',
+      'In a Sumo series, the tower that wins a round becomes a Sumo. It can push, but moves fewer squares: 5 for a Single Sumo, 3 for a Double, 1 for a Triple.',
+      'Black’s Single Sumo can shove the Gold tower straight ahead of it back one square, as long as the square behind is empty.',
+      'Sumos never push diagonally, never push a tower off its own home row, and never push a Sumo of equal or higher rank.',
     ],
     board: sumoScenario,
   },
@@ -69,48 +68,51 @@ export default function Academy() {
   const { state, legal } = lesson.board();
 
   return (
-    <div className="mx-auto max-w-5xl px-4 py-8 sm:py-12">
-      <div className="mb-8 text-center">
-        <p className="eyebrow">寺院 · Academy</p>
-        <h1 className="mt-1 text-3xl font-extrabold tracking-tight text-white">Learn Kamisado</h1>
-        <p className="mt-2 text-sm text-stone-400">Five short lessons, each running on the real rules engine.</p>
-      </div>
-
-      <div className="mb-6 flex items-center justify-center gap-2" role="tablist" aria-label="Lessons">
-        {LESSONS.map((l, i) => (
-          <button
-            key={l.title}
-            role="tab"
-            aria-selected={i === index}
-            aria-label={l.title}
-            onClick={() => setIndex(i)}
-            className={`h-2 rounded-full transition-all ${i === index ? 'w-8 bg-accent' : i < index ? 'w-2 bg-accent/50' : 'w-2 bg-white/20 hover:bg-white/40'}`}
-          />
-        ))}
-      </div>
-
-      <div className="flex flex-col items-center gap-8 lg:flex-row lg:items-start lg:justify-center">
-        <LessonBoard state={state} legal={legal} />
-        <div className="glass w-full max-w-md space-y-3 p-6" data-testid="lesson-card">
-          <p className="eyebrow">
-            Lesson {index + 1} of {LESSONS.length}
-          </p>
-          <h2 className="text-xl font-bold text-white">{lesson.title.replace(/^\d+\.\s*/, '')}</h2>
-          {lesson.body.map((p, i) => (
-            <p key={i} className="text-sm leading-relaxed text-stone-300">
-              {p}
-            </p>
-          ))}
-          <div className="flex items-center justify-between pt-3">
-            <button onClick={() => setIndex((i) => Math.max(0, i - 1))} disabled={index === 0} className="btn btn-ghost">
-              <Icon name="arrowLeft" /> Previous
+    <GameLayout
+      board={
+        <div className="pointer-events-none">
+          <Board state={state} perspective={PlayerSide.BLACK} selected={null} legalDestinations={legal ?? []} symbolsEnabled={false} interactive={false} onSquareClick={() => {}} lastMove={null} />
+        </div>
+      }
+      panel={
+        <>
+          <PanelHeader>
+            <div className="flex items-center gap-2.5">
+              <Icon name="book" size={20} className="text-gold" />
+              <h1 className="text-[17px] font-extrabold text-paper">Learn to play</h1>
+            </div>
+          </PanelHeader>
+          <ol className="border-b border-sumi-500/60 p-2" role="tablist" aria-label="Lessons">
+            {LESSONS.map((l, i) => (
+              <li key={l.title}>
+                <button role="tab" aria-selected={i === index} onClick={() => setIndex(i)} className={`row-btn py-2 ${i === index ? 'bg-sumi-600' : ''}`}>
+                  <span className={`grid h-6 w-6 shrink-0 place-items-center rounded-full text-xs font-extrabold ${i === index ? 'bg-gold text-gold-ink' : i < index ? 'bg-jade/80 text-sumi-900' : 'bg-sumi-500 text-paper-muted'}`}>
+                    {i < index ? <Icon name="check" size={13} strokeWidth={3.5} /> : i + 1}
+                  </span>
+                  <span className={`flex-1 text-sm font-bold ${i === index ? 'text-paper' : 'text-paper-muted'}`}>{l.title}</span>
+                  {l.seriesOnly && <span className="chip">Series</span>}
+                </button>
+              </li>
+            ))}
+          </ol>
+          <div className="scroll-thin min-h-0 flex-1 space-y-3 overflow-y-auto p-4" data-testid="lesson-card">
+            <h2 className="font-brand text-2xl font-extrabold text-paper">{lesson.title}</h2>
+            {lesson.body.map((p, i) => (
+              <p key={i} className="text-[15px] leading-relaxed text-paper-muted">
+                {p}
+              </p>
+            ))}
+          </div>
+          <div className="flex gap-2 border-t border-sumi-500/60 bg-sumi-850/60 p-3">
+            <button onClick={() => setIndex((i) => Math.max(0, i - 1))} disabled={index === 0} className="btn btn-secondary">
+              <Icon name="chevronLeft" size={18} /> Back
             </button>
-            <button onClick={() => setIndex((i) => Math.min(LESSONS.length - 1, i + 1))} disabled={index === LESSONS.length - 1} className="btn btn-primary">
-              Next lesson <Icon name="chevronRight" />
+            <button onClick={() => setIndex((i) => Math.min(LESSONS.length - 1, i + 1))} disabled={index === LESSONS.length - 1} className="btn btn-primary flex-1">
+              Next lesson <Icon name="chevronRight" size={18} />
             </button>
           </div>
-        </div>
-      </div>
-    </div>
+        </>
+      }
+    />
   );
 }

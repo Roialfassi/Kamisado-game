@@ -37,7 +37,7 @@ export interface Room {
 
 const rooms = new Map<string, Room>();
 
-export function getOrCreateRoom(roomId: string, format: MatchFormat = MatchFormat.STANDARD): Room {
+export function getOrCreateRoom(roomId: string, format: MatchFormat = MatchFormat.SINGLE_ROUND): Room {
   let room = rooms.get(roomId);
   if (!room) {
     room = {

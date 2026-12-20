@@ -1,149 +1,162 @@
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Color } from '@kamisado/engine';
+import { ALL_COLORS, GameState, GameStatus, MatchFormat, Move, PlayerSide, applyMove, createGame, getLegalMoves, handlePassOrDeadlock } from '@kamisado/engine';
+import { requestBotMove } from '../ai/botClient.js';
+import { Board } from '../components/Board.js';
+import { PlayerBar } from '../components/PlayerBar.js';
+import { Hanko } from '../components/ui/Hanko.js';
 import { Icon, IconName } from '../components/ui/Icon.js';
-import { COLOR_HEX, COLOR_KANJI, COLOR_LABEL, isDarkSquare } from '../lib/theme.js';
+import { STAGES, currentStageIndex, loadBeaten } from '../lib/campaign.js';
+import { BOT_SEAL, stageSeal } from '../lib/opponents.js';
+import { getStreak, isSolvedToday } from '../lib/puzzleProgress.js';
+import { puzzleForToday } from '../puzzles/data.js';
 
-const PALETTE: Color[] = [Color.BROWN, Color.GREEN, Color.RED, Color.YELLOW, Color.PINK, Color.PURPLE, Color.BLUE, Color.ORANGE];
+const DEMO_DELAY_MS = 1100;
 
-interface Card {
-  to: string;
-  kanji: string;
-  icon: IconName;
-  title: string;
-  desc: string;
-  badge: string;
-  span: string;
-  featured?: boolean;
+function prefersReducedMotion(): boolean {
+  return typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
 }
 
-const CARDS: Card[] = [
-  {
-    to: '/play?mode=ai',
-    kanji: '道場',
-    icon: 'cpu',
-    title: 'Play the Dojo',
-    desc: 'Five bot levels from Apprentice to Dragon Master, with hints, undo and post-game analysis.',
-    badge: 'vs AI',
-    span: 'sm:col-span-3',
-    featured: true,
-  },
-  {
-    to: '/campaign',
-    kanji: '昇竜',
-    icon: 'trophy',
-    title: 'The Dragon’s Ascent',
-    desc: 'Ten opponents from a temple novice to the Dragon itself. Every win unlocks the next.',
-    badge: 'Campaign',
-    span: 'sm:col-span-3',
-    featured: true,
-  },
-  {
-    to: '/play?mode=hotseat',
-    kanji: '対局',
-    icon: 'sword',
-    title: 'Hotseat duel',
-    desc: 'Two players, one screen. No sign-up.',
-    badge: 'Local',
-    span: 'sm:col-span-2',
-  },
-  {
-    to: '/room',
-    kanji: '部屋',
-    icon: 'users',
-    title: 'Play a friend',
-    desc: 'Create a private room and share the link.',
-    badge: 'Online',
-    span: 'sm:col-span-2',
-  },
-  {
-    to: '/puzzle',
-    kanji: '日課',
-    icon: 'calendar',
-    title: 'Daily puzzle',
-    desc: 'A fresh forced-win puzzle every day. Keep your streak alive.',
-    badge: 'Daily',
-    span: 'sm:col-span-2',
-  },
-  {
-    to: '/academy',
-    kanji: '寺院',
-    icon: 'book',
-    title: 'The Academy',
-    desc: 'Five short lessons: colour lock, stymie, deadlock, sumo.',
-    badge: 'Learn',
-    span: 'sm:col-span-6',
-  },
-];
+function randomMove(state: GameState): Move | null {
+  const colors = state.requiredColor ? [state.requiredColor] : ALL_COLORS;
+  const moves = colors.flatMap((c) => getLegalMoves(state, c));
+  return moves.length ? moves[Math.floor(Math.random() * moves.length)]! : null;
+}
+
+/** Two computers playing each other, one move a second, forever (paused while the tab is hidden). */
+function useDemoGame(): { state: GameState; lastMove: Move | null } {
+  const [state, setState] = useState<GameState>(() => createGame(MatchFormat.SINGLE_ROUND));
+  const [lastMove, setLastMove] = useState<Move | null>(null);
+  const stateRef = useRef(state);
+  stateRef.current = state;
+
+  useEffect(() => {
+    if (prefersReducedMotion()) return;
+    let cancelled = false;
+    let timer = 0;
+    const step = async () => {
+      if (cancelled) return;
+      if (document.hidden) {
+        timer = window.setTimeout(step, DEMO_DELAY_MS);
+        return;
+      }
+      const current = stateRef.current;
+      if (current.status !== GameStatus.IN_PROGRESS) {
+        setState(createGame(MatchFormat.SINGLE_ROUND));
+        setLastMove(null);
+        timer = window.setTimeout(step, DEMO_DELAY_MS);
+        return;
+      }
+      // the opening is random so every visit plays a different game
+      const level = current.activePlayer === PlayerSide.BLACK ? 'STUDENT' : 'RONIN';
+      const move = current.lastMove === null ? randomMove(current) : await requestBotMove(current, level).catch(() => randomMove(current));
+      if (cancelled || !move) return;
+      const applied = applyMove(current, move);
+      if (!applied.success || !applied.state) return;
+      let next = applied.state;
+      if (next.status === GameStatus.IN_PROGRESS) next = handlePassOrDeadlock(next).state ?? next;
+      setState(next);
+      setLastMove(move);
+      timer = window.setTimeout(step, next.status === GameStatus.IN_PROGRESS ? DEMO_DELAY_MS : 3200);
+    };
+    timer = window.setTimeout(step, 700);
+    return () => {
+      cancelled = true;
+      window.clearTimeout(timer);
+    };
+  }, []);
+
+  return { state, lastMove };
+}
+
+function BigLink({ to, icon, title, note, primary = false, testId }: { to: string; icon: IconName; title: string; note: string; primary?: boolean; testId?: string }) {
+  return (
+    <Link to={to} className={`btn ${primary ? 'btn-primary' : 'btn-secondary'} btn-xl w-full justify-start gap-4 px-5 text-left`} data-testid={testId}>
+      <Icon name={icon} size={28} className={primary ? '' : 'text-gold'} />
+      <span className="min-w-0">
+        <span className="block leading-tight">{title}</span>
+        <span className={`block truncate text-[13px] font-semibold ${primary ? 'text-gold-ink/70' : 'text-paper-faint'}`}>{note}</span>
+      </span>
+    </Link>
+  );
+}
 
 export default function Home() {
+  const demo = useDemoGame();
+  const puzzle = useMemo(() => puzzleForToday(), []);
+  const streak = useMemo(() => getStreak(), []);
+  const solved = useMemo(() => isSolvedToday(puzzle.id), [puzzle.id]);
+  const beaten = useMemo(() => loadBeaten(), []);
+  const nextIndex = currentStageIndex(beaten);
+  const nextStage = STAGES[Math.min(nextIndex, STAGES.length - 1)]!;
+  const demoSize = 'max(15rem, min(calc(100vw - 2.25rem), calc(100dvh - 13rem), 36rem))';
+
   return (
-    <div className="mx-auto max-w-5xl px-4 pb-16 pt-10 sm:pt-16">
-      <section className="text-center">
-        <p className="eyebrow text-accent/80">神 · 竜 · 塔 &nbsp;The eight-tower strategy game</p>
-        <h1 className="mt-3 font-brand text-[2.6rem] font-black tracking-[0.1em] min-[380px]:text-5xl min-[380px]:tracking-[0.14em] text-white drop-shadow-[0_6px_30px_rgba(245,196,81,0.25)] sm:text-7xl">
-          KAMISADO
-        </h1>
-        <p className="mx-auto mt-5 max-w-xl text-base leading-relaxed text-stone-300 sm:text-lg">
-          Zero luck, perfect information. Every move you make decides which tower your opponent must move next.
-        </p>
-
-        <div className="mt-7 flex flex-wrap items-center justify-center gap-3">
-          <Link to="/play?mode=ai" className="btn btn-primary px-6 py-3 text-base" data-testid="cta-play">
-            <Icon name="play" /> Play now
-          </Link>
-          <Link to="/academy" className="btn btn-ghost px-6 py-3 text-base">
-            <Icon name="book" /> Learn the rules
-          </Link>
+    <div className="mx-auto max-w-6xl px-3 pb-10 pt-4 lg:px-8 lg:pt-8">
+      <section className="flex flex-col items-center gap-6 lg:flex-row lg:items-center lg:justify-center lg:gap-12">
+        <div className="order-2 flex w-fit flex-col gap-1.5 lg:order-1" style={{ ['--board-size' as string]: demoSize }}>
+          <PlayerBar side={PlayerSide.GOLD} label={{ name: 'Ronin', tag: 'Computer', seal: BOT_SEAL.RONIN }} state={demo.state} showClock={false} />
+          <div className="pointer-events-none" aria-hidden="true">
+            <Board state={demo.state} perspective={PlayerSide.BLACK} selected={null} legalDestinations={[]} symbolsEnabled={false} interactive={false} onSquareClick={() => {}} lastMove={demo.lastMove} />
+          </div>
+          <PlayerBar side={PlayerSide.BLACK} label={{ name: 'Student', tag: 'Computer', seal: BOT_SEAL.STUDENT }} state={demo.state} showClock={false} />
         </div>
 
-        <div className="mx-auto mt-9 flex max-w-fit flex-wrap items-center justify-center gap-2 rounded-2xl border border-white/10 bg-white/[0.04] p-2.5 backdrop-blur">
-          {PALETTE.map((color) => (
-            <div
-              key={color}
-              title={`${COLOR_LABEL[color]} · ${COLOR_KANJI[color]}`}
-              className="grid h-9 w-9 place-items-center rounded-lg font-brand text-sm font-black shadow-md transition-transform hover:-translate-y-0.5 sm:h-10 sm:w-10"
-              style={{
-                backgroundColor: COLOR_HEX[color],
-                color: isDarkSquare(color) ? '#fff3d1' : '#1c0f08',
-                boxShadow: 'inset 1px 1px 1px rgba(255,255,255,0.25), inset -1px -1px 2px rgba(0,0,0,0.4)',
-              }}
-            >
-              {COLOR_KANJI[color]}
-            </div>
-          ))}
+        <div className="order-1 w-full max-w-md lg:order-2">
+          <h1 className="font-brand text-[2.6rem] font-extrabold leading-[1.05] text-paper sm:text-6xl">Play Kamisado</h1>
+          <p className="mt-3 text-[17px] leading-relaxed text-paper-muted">
+            Eight towers each, no luck. The colour of the square you land on decides which tower your opponent has to move next.
+          </p>
+          <div className="mt-6 hidden flex-col gap-3.5 lg:flex">
+            <BigLink to="/play" icon="cpu" title="Play the computer" note="Five levels, with hints and undo" primary testId="cta-play" />
+            <BigLink to="/play?mode=hotseat" icon="users" title="Play locally" note="Two players, one screen" />
+            <BigLink to="/play?mode=online" icon="globe" title="Play a friend online" note="Send a link, no account needed" />
+            <BigLink to="/series" icon="layers" title="Sumo series" note="Several rounds, with Sumo towers" />
+          </div>
+        </div>
+
+        <div className="order-3 flex w-full max-w-md flex-col gap-3 lg:hidden">
+          <BigLink to="/play" icon="cpu" title="Play the computer" note="Five levels, with hints and undo" primary />
+          <BigLink to="/play?mode=hotseat" icon="users" title="Play locally" note="Two players, one screen" />
+          <BigLink to="/play?mode=online" icon="globe" title="Play a friend online" note="Send a link, no account needed" />
+          <BigLink to="/series" icon="layers" title="Sumo series" note="Several rounds, with Sumo towers" />
         </div>
       </section>
 
-      <section className="mt-12 grid gap-4 sm:grid-cols-6" aria-label="Game modes">
-        {CARDS.map((card) => (
-          <Link
-            key={card.to}
-            to={card.to}
-            className={`glass group relative flex flex-col justify-between overflow-hidden p-5 transition duration-200 hover:-translate-y-0.5 hover:border-accent/40 hover:shadow-[0_18px_40px_-16px_rgba(245,196,81,0.35)] ${card.span} ${
-              card.featured ? 'sm:min-h-[11rem] sm:p-7' : ''
-            }`}
-          >
-            {card.featured && (
-              <span aria-hidden="true" className="pointer-events-none absolute inset-0 select-none overflow-hidden rounded-2xl">
-                <span className="absolute -right-6 -top-10 font-brand text-[7rem] font-black leading-none text-white/[0.04] sm:text-[11rem]">{card.kanji}</span>
-              </span>
-            )}
-            <div className="flex items-start justify-between">
-              <span className="grid h-11 w-11 place-items-center rounded-xl bg-accent/[0.12] text-accent ring-1 ring-accent/25 transition group-hover:bg-accent/20">
-                <Icon name={card.icon} size={22} />
-              </span>
-              <span className="chip">{card.badge}</span>
-            </div>
-            <div className="mt-6">
-              <h2 className={`font-bold text-white ${card.featured ? 'text-2xl' : 'text-lg'}`}>{card.title}</h2>
-              <p className="mt-1.5 text-sm leading-relaxed text-stone-400">{card.desc}</p>
-            </div>
-            <Icon name="chevronRight" className="absolute bottom-5 right-5 text-stone-500 transition group-hover:translate-x-1 group-hover:text-accent" />
-          </Link>
-        ))}
+      <section className="mt-10 grid gap-3 sm:grid-cols-3 lg:mt-14" aria-label="More ways to play">
+        <Link to="/puzzle" className="panel group flex items-center gap-4 p-4 transition hover:bg-sumi-600">
+          <span className="grid h-14 w-14 shrink-0 place-items-center rounded-lg bg-sumi-850 text-gold">
+            <Icon name="puzzle" size={28} />
+          </span>
+          <span className="min-w-0">
+            <span className="block text-xs font-bold text-paper-faint">Daily puzzle</span>
+            <span className="block truncate text-lg font-extrabold text-paper">{puzzle.title}</span>
+            <span className="block text-[13px] font-semibold text-paper-muted">{solved ? 'Solved today' : streak > 0 ? `${streak}-day streak` : `Win in ${puzzle.mateIn}`}</span>
+          </span>
+        </Link>
+        <Link to="/campaign" className="panel group flex items-center gap-4 p-4 transition hover:bg-sumi-600">
+          <Hanko seal={stageSeal(nextStage.id, nextStage.level)} size={56} tilt />
+          <span className="min-w-0">
+            <span className="block text-xs font-bold text-paper-faint">The Dragon&apos;s Ascent</span>
+            <span className="block truncate text-lg font-extrabold text-paper">{nextIndex >= STAGES.length ? 'Campaign complete' : `Next: ${nextStage.name}`}</span>
+            <span className="block text-[13px] font-semibold text-paper-muted">
+              {beaten.length} of {STAGES.length} opponents beaten
+            </span>
+          </span>
+        </Link>
+        <Link to="/academy" className="panel group flex items-center gap-4 p-4 transition hover:bg-sumi-600">
+          <span className="grid h-14 w-14 shrink-0 place-items-center rounded-lg bg-sumi-850 text-gold">
+            <Icon name="book" size={28} />
+          </span>
+          <span className="min-w-0">
+            <span className="block text-xs font-bold text-paper-faint">New to the game?</span>
+            <span className="block truncate text-lg font-extrabold text-paper">Learn to play</span>
+            <span className="block text-[13px] font-semibold text-paper-muted">Five short lessons on a real board</span>
+          </span>
+        </Link>
       </section>
 
-      <p className="mt-12 text-center text-xs text-stone-500">Peter Burley&apos;s Kamisado · verified rules engine (TypeScript + Kotlin) · real-time online play</p>
+      <p className="mt-10 text-center text-xs text-paper-faint">Kamisado is a board game designed by Peter Burley.</p>
     </div>
   );
 }

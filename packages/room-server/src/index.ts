@@ -1,4 +1,4 @@
-import { GameStatus, PlayerSide } from '@kamisado/engine';
+import { GameStatus, MatchFormat, PlayerSide } from '@kamisado/engine';
 import { WebSocketServer, WebSocket } from 'ws';
 import type { ApplyMoveOutcome } from './rooms.js';
 import type { ClientMessage, RoomStateMessage, ServerMessage } from '@kamisado/protocol';
@@ -88,7 +88,9 @@ function broadcastRoundFinished(room: Room, finished: NonNullable<ApplyMoveOutco
 }
 
 function handleJoin(ws: WebSocket, msg: Extract<ClientMessage, { type: 'JOIN_ROOM' }>): void {
-  const room = getOrCreateRoom(msg.roomId);
+  // the first joiner picks the format; anything unknown falls back to a single game
+  const format = Object.values(MatchFormat).includes(msg.format as MatchFormat) ? (msg.format as MatchFormat) : MatchFormat.SINGLE_ROUND;
+  const room = getOrCreateRoom(msg.roomId, format);
   connections.set(ws, { roomId: msg.roomId, playerId: msg.playerId, playerName: msg.playerName });
 
   // Reconnect: this playerId already holds a seat. Cancel any pending

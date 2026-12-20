@@ -10,7 +10,9 @@ import {
   PlayerSide,
   applyClockIncrement,
   applyMove,
+  awardRoundWin,
   checkTimeout,
+  otherSide,
   createGame,
   findTowerAt,
   getLegalMoves,
@@ -21,7 +23,7 @@ import {
 import { BotLevel, requestBotMove, requestHint } from '../ai/botClient.js';
 import { formatMove } from '../lib/notation.js';
 import { TimeControlChoice } from '../lib/timeControl.js';
-import { playPass, playPlace, playSumoPush, playVictory } from '../lib/sound.js';
+import { playPass, playPlace, playStart, playSumoPush, playVictory } from '../lib/sound.js';
 import { resolveSelection } from '../lib/mustMove.js';
 import { allowsImmediateLoss } from '../lib/moveSafety.js';
 import { RebuiltGame, clearSavedGame, saveGame } from '../lib/savedGame.js';
@@ -68,6 +70,8 @@ export interface KamisadoGameApi {
   /** Starts the next round - every tower returns to its own colour square. */
   startNextRound: () => void;
   restart: () => void;
+  /** `side` gives up the current round (the whole game in a single-round match). */
+  resign: (side: PlayerSide) => void;
   // ---- assists ----
   /** Take back your last move (and the bot's reply to it). Untimed games only. */
   canUndo: boolean;
@@ -145,6 +149,7 @@ export function useKamisadoGame(options: UseKamisadoGameOptions, resume?: Rebuil
     setRevision((r) => r + 1);
     moveCounter.current = 1;
     clearSavedGame();
+    playStart();
   }, [options.format, options.timeControl, clearTransient]);
 
   const applyTimeout = useCallback(
@@ -266,6 +271,18 @@ export function useKamisadoGame(options: UseKamisadoGameOptions, resume?: Rebuil
     [state, selected, legalDestinations, commitMove, options, pendingMove, bothHuman],
   );
 
+  const resign = useCallback(
+    (side: PlayerSide) => {
+      if (state.status !== GameStatus.IN_PROGRESS) return;
+      const next = awardRoundWin(state, otherSide(side), 'RESIGN');
+      setState(next);
+      setRevision((r) => r + 1);
+      clearTransient();
+      setLastEvent(next.status === GameStatus.MATCH_OVER ? 'MATCH_OVER' : 'ROUND_OVER');
+    },
+    [state, clearTransient],
+  );
+
   const confirmPendingMove = useCallback(() => {
     if (pendingMove) commitMove(pendingMove);
   }, [pendingMove, commitMove]);
@@ -284,6 +301,7 @@ export function useKamisadoGame(options: UseKamisadoGameOptions, resume?: Rebuil
     clearTransient();
     setLastEvent(null);
     moveCounter.current = 1;
+    playStart();
   }, [state, options.timeControl, clearTransient]);
 
   // ---- undo ----------------------------------------------------------
@@ -336,6 +354,12 @@ export function useKamisadoGame(options: UseKamisadoGameOptions, resume?: Rebuil
     setPendingMove(null);
     setHintBusy(false);
   }, [positionKey]);
+
+  // a fresh game rings the start bell (a resumed one doesn't)
+  useEffect(() => {
+    if (!resume) playStart();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   // ---- autonomous bot turns -----------------------------------------
   useEffect(() => {
@@ -417,6 +441,7 @@ export function useKamisadoGame(options: UseKamisadoGameOptions, resume?: Rebuil
     selectSquare,
     startNextRound,
     restart,
+    resign,
     canUndo,
     undo,
     canHint,

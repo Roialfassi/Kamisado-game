@@ -1,4 +1,4 @@
-import { Color, GameState, Move, PlayerSide } from '@kamisado/engine';
+import { Color, GameState, MatchFormat, Move, PlayerSide } from '@kamisado/engine';
 
 export type PreferredSide = 'BLACK' | 'GOLD' | 'RANDOM' | 'SPECTATOR';
 export type EmoteId = 'WELL_PLAYED' | 'THINKING' | 'RESPECT' | 'BAMBOOZLED';
@@ -12,6 +12,8 @@ export interface JoinRoomMessage {
   playerId: string;
   playerName: string;
   preferredSide: PreferredSide;
+  /** Only read when this join creates the room: a single game (default) or a Sumo series. */
+  format?: MatchFormat;
 }
 
 export interface SubmitMoveMessage {

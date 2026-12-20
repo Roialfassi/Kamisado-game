@@ -1,81 +1,107 @@
 import { useEffect, useMemo, useState } from 'react';
 import { PlayerSide } from '@kamisado/engine';
 import { Board } from '../components/Board.js';
+import { GameLayout, PanelHeader } from '../components/GameLayout.js';
+import { PlayerBar } from '../components/PlayerBar.js';
 import { Icon } from '../components/ui/Icon.js';
 import { getStreak, isSolvedToday, recordSolve } from '../lib/puzzleProgress.js';
+import { useSymbolsEnabled } from '../lib/usePreferences.js';
 import { puzzleForToday } from '../puzzles/data.js';
 import { usePuzzle } from '../puzzles/usePuzzle.js';
 
 export default function DailyPuzzle() {
   const puzzle = useMemo(() => puzzleForToday(), []);
   const puzzleGame = usePuzzle(puzzle);
+  const [symbolsEnabled] = useSymbolsEnabled();
   const [streak, setStreak] = useState(() => getStreak());
   const [alreadySolved, setAlreadySolved] = useState(() => isSolvedToday(puzzle.id));
 
-  // A real effect (not a render-phase call): runs once when `status`
-  // actually transitions to SOLVED, not on every render, so the localStorage
-  // write happens exactly once per solve.
+  // A real effect (not a render-phase call): runs once when `status` actually
+  // transitions to SOLVED, so the localStorage write happens exactly once per solve.
   useEffect(() => {
     if (puzzleGame.status !== 'SOLVED') return;
     setStreak(recordSolve(puzzle.id));
     setAlreadySolved(true);
   }, [puzzleGame.status, puzzle.id]);
 
-  const lastMove = puzzleGame.state.lastMove;
+  const { state, status, movesRemaining } = puzzleGame;
 
   return (
-    <div className="mx-auto max-w-5xl px-4 py-8 sm:py-12">
-      <div className="mb-8 flex flex-col items-center gap-2 text-center">
-        <p className="eyebrow">日課 · Daily puzzle</p>
-        <h1 className="text-3xl font-extrabold tracking-tight text-white">{puzzle.title}</h1>
-        <div className="flex items-center gap-2">
-          <span className="chip border-accent/40 bg-accent/10 text-accent-soft" data-testid="streak">
-            <Icon name="trophy" size={13} /> {streak} day{streak === 1 ? '' : 's'}
-          </span>
-          {alreadySolved && <span className="chip border-emerald-400/30 bg-emerald-500/10 text-emerald-300">Solved today</span>}
-        </div>
-      </div>
-
-      <div className="flex flex-col items-center gap-8 lg:flex-row lg:items-start lg:justify-center">
+    <GameLayout
+      top={<PlayerBar side={PlayerSide.GOLD} label={{ name: 'Gold', tag: 'Forced replies' }} state={state} showClock={false} />}
+      board={
         <Board
-          state={puzzleGame.state}
+          state={state}
           perspective={PlayerSide.BLACK}
           selected={puzzleGame.selected}
           legalDestinations={puzzleGame.legalDestinations}
-          symbolsEnabled={false}
-          interactive={puzzleGame.status === 'PLAYING'}
+          symbolsEnabled={symbolsEnabled}
+          interactive={status === 'PLAYING'}
           onSquareClick={puzzleGame.selectSquare}
-          lastMove={lastMove}
-          size="min(calc(100vw - 5.5rem), 520px)"
+          lastMove={state.lastMove}
         />
+      }
+      bottom={<PlayerBar side={PlayerSide.BLACK} label={{ name: 'You', tag: 'Black' }} state={state} showClock={false} />}
+      panel={
+        <>
+          <PanelHeader
+            right={
+              <span className="chip bg-gold/15 text-gold" data-testid="streak" title="Days in a row solved">
+                <Icon name="trophy" size={13} /> {streak > 0 ? `${streak}-day streak` : 'Start a streak'}
+              </span>
+            }
+          >
+            <div className="flex items-center gap-2.5">
+              <Icon name="puzzle" size={20} className="text-gold" />
+              <h1 className="text-[17px] font-extrabold text-paper">Daily puzzle</h1>
+            </div>
+          </PanelHeader>
+          <div className="flex-1 space-y-4 p-4">
+            <div>
+              <h2 className="font-brand text-2xl font-extrabold text-paper">{puzzle.title}</h2>
+              <p className="mt-2 text-[15px] leading-relaxed text-paper-muted">{puzzle.description}</p>
+            </div>
+            <div className="flex gap-2">
+              <div className="flex-1 rounded-lg bg-sumi-850 px-3 py-2.5">
+                <p className="text-xs font-semibold text-paper-faint">Win in</p>
+                <p className="text-xl font-extrabold text-paper">{puzzle.mateIn} moves</p>
+              </div>
+              <div className="flex-1 rounded-lg bg-sumi-850 px-3 py-2.5">
+                <p className="text-xs font-semibold text-paper-faint">Moves left</p>
+                <p className="text-xl font-extrabold tabular-nums text-paper" data-testid="moves-left">
+                  {movesRemaining}
+                </p>
+              </div>
+            </div>
 
-        <div className="glass w-full max-w-md space-y-4 p-6">
-          <p className="text-sm leading-relaxed text-stone-300">{puzzle.description}</p>
-          <div className="flex items-center gap-2">
-            <span className="chip">Mate in {puzzle.mateIn}</span>
-            <span className="chip" data-testid="moves-left">
-              {puzzleGame.movesRemaining} move{puzzleGame.movesRemaining === 1 ? '' : 's'} left
-            </span>
+            {status === 'PLAYING' && <p className="text-sm text-paper-faint">{alreadySolved ? 'Already solved today. Play it again any time.' : 'Find the line that reaches Gold’s home row.'}</p>}
+            {status === 'SOLVED' && (
+              <div className="flex items-center gap-3 rounded-lg bg-jade/15 px-4 py-3 ring-1 ring-jade/40" data-testid="puzzle-solved">
+                <span className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-jade text-sumi-900">
+                  <Icon name="check" size={20} strokeWidth={3} />
+                </span>
+                <div>
+                  <p className="font-extrabold text-paper">Solved</p>
+                  <p className="text-sm text-paper-muted">Black reaches the home row. Come back tomorrow for a new one.</p>
+                </div>
+              </div>
+            )}
+            {status === 'FAILED' && (
+              <div className="rounded-lg bg-red-500/10 px-4 py-3 ring-1 ring-red-400/30">
+                <p className="font-extrabold text-red-200">Not this line</p>
+                <p className="text-sm text-paper-muted">Gold can hold that. Reset and look for a different first move.</p>
+              </div>
+            )}
           </div>
-
-          {puzzleGame.status === 'SOLVED' && (
-            <p className="rounded-xl border border-emerald-400/30 bg-emerald-500/10 px-4 py-3 text-sm font-semibold text-emerald-300" data-testid="puzzle-solved">
-              Solved! Black reaches the home row.
-            </p>
+          {status !== 'PLAYING' && (
+            <div className="border-t border-sumi-500/60 bg-sumi-850/60 p-3">
+              <button onClick={puzzleGame.reset} className="btn btn-primary w-full py-3" data-testid="puzzle-retry">
+                <Icon name="refresh" size={18} /> {status === 'SOLVED' ? 'Play it again' : 'Try again'}
+              </button>
+            </div>
           )}
-          {puzzleGame.status === 'FAILED' && (
-            <p className="rounded-xl border border-red-400/30 bg-red-500/10 px-4 py-3 text-sm font-semibold text-red-300">
-              That line doesn&apos;t work out - look for a different move.
-            </p>
-          )}
-
-          {puzzleGame.status !== 'PLAYING' && (
-            <button onClick={puzzleGame.reset} className="btn btn-primary" data-testid="puzzle-retry">
-              <Icon name="refresh" /> Try again
-            </button>
-          )}
-        </div>
-      </div>
-    </div>
+        </>
+      }
+    />
   );
 }

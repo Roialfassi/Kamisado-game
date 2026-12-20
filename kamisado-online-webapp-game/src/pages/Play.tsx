@@ -1,11 +1,18 @@
 import { useMemo, useState } from 'react';
-import { Link, useSearchParams } from 'react-router-dom';
+import { useNavigate, useSearchParams } from 'react-router-dom';
+import { GameStatus, MatchFormat, PlayerSide, createGame } from '@kamisado/engine';
 import { LEVEL_INFO } from '../ai/botClient.js';
+import { Board } from '../components/Board.js';
+import { GameLayout } from '../components/GameLayout.js';
 import { GameScreen } from '../components/GameScreen.js';
-import { GameSetup, GameSetupValue } from '../components/GameSetup.js';
+import { PlayerBar, SeatLabel } from '../components/PlayerBar.js';
+import { GameSetupValue, OpponentKind, PlaySetup, SetupDraft, ctaLabel, resolveSetup } from '../components/PlaySetup.js';
 import { Icon } from '../components/ui/Icon.js';
 import { FORMAT_LABELS } from '../lib/matchFormats.js';
+import { BOT_SEAL } from '../lib/opponents.js';
+import { generateRoomSlug } from '../lib/roomSlug.js';
 import { RebuiltGame, SavedGame, clearSavedGame, loadSavedGame, rebuildSavedGame } from '../lib/savedGame.js';
+import { useSymbolsEnabled } from '../lib/usePreferences.js';
 import { Controller } from '../state/useKamisadoGame.js';
 
 interface ActiveGame {
@@ -21,91 +28,153 @@ function controllerLabel(c: Controller): string {
 
 function describeSaved(saved: SavedGame): string {
   const { setup, roundStart, moves } = saved;
-  const vs = setup.black === 'HUMAN' && setup.gold === 'HUMAN' ? 'Hotseat' : `vs ${controllerLabel(setup.black === 'HUMAN' ? setup.gold : setup.black)}`;
-  return `${FORMAT_LABELS[setup.format]} · ${vs} · round ${roundStart.currentRound} · ${moves.length} move${moves.length === 1 ? '' : 's'}`;
+  const vs = setup.black === 'HUMAN' && setup.gold === 'HUMAN' ? 'Play locally' : `vs ${controllerLabel(setup.black === 'HUMAN' ? setup.gold : setup.black)}`;
+  const series = setup.format !== MatchFormat.SINGLE_ROUND ? `${FORMAT_LABELS[setup.format]} series, round ${roundStart.currentRound} · ` : '';
+  return `${vs} · ${series}${moves.length} move${moves.length === 1 ? '' : 's'} played`;
 }
 
-export default function Play() {
+function kindFromParam(mode: string | null): OpponentKind {
+  if (mode === 'hotseat' || mode === 'local') return 'local';
+  if (mode === 'online') return 'online';
+  return 'computer';
+}
+
+/** `/play` (a single game) and `/series` (a Sumo series): the board on the left, the new-game panel on the right. */
+export default function Play({ series }: { series: boolean }) {
   const [params] = useSearchParams();
-  const mode = params.get('mode') === 'ai' ? 'ai' : 'hotseat';
+  const navigate = useNavigate();
   const [game, setGame] = useState<ActiveGame | null>(null);
+  const [draft, setDraft] = useState<SetupDraft>(() => ({
+    kind: kindFromParam(params.get('mode')),
+    bot: 'RONIN',
+    side: 'BLACK',
+    timeId: 'untimed',
+    blunderGuard: false,
+    format: series ? MatchFormat.STANDARD : MatchFormat.SINGLE_ROUND,
+  }));
   const [savedVersion, setSavedVersion] = useState(0);
-  // a save is only offered when it replays cleanly through the engine
+  const [symbolsEnabled] = useSymbolsEnabled();
+  const preview = useMemo(() => createGame(MatchFormat.SINGLE_ROUND), []);
+
+  // a save is only offered when it replays cleanly through the engine, and on the page for its kind of game
   const saved = useMemo(() => {
     void savedVersion;
     const raw = loadSavedGame();
     if (!raw) return null;
     const rebuilt = rebuildSavedGame(raw);
     if (!rebuilt) {
-      clearSavedGame(); // moves that don't replay: unusable, so stop offering it
+      clearSavedGame();
       return null;
     }
+    if ((raw.setup.format !== MatchFormat.SINGLE_ROUND) !== series) return null;
     return { raw, rebuilt };
-  }, [savedVersion]);
+  }, [savedVersion, series]);
 
-  if (!game) {
+  if (game) {
     return (
-      <div className="mx-auto max-w-lg px-4 py-8 sm:py-12">
-        <div className="mb-6 text-center">
-          <p className="eyebrow">{mode === 'ai' ? 'Dojo' : 'Local'}</p>
-          <h1 className="mt-1 text-3xl font-extrabold tracking-tight text-white">{mode === 'ai' ? 'Play the Dojo' : 'Hotseat duel'}</h1>
-          <p className="mt-2 text-sm text-stone-400">
-            {mode === 'ai' ? 'Pick an opponent and a format.' : 'Two players, one screen.'}{' '}
-            <Link to={mode === 'ai' ? '/play?mode=hotseat' : '/play?mode=ai'} className="text-accent hover:underline">
-              {mode === 'ai' ? 'Prefer two players?' : 'Prefer a bot?'}
-            </Link>
-          </p>
-        </div>
-
-        {saved && (
-          <div className="glass mb-4 flex flex-wrap items-center justify-between gap-3 border-accent/30 p-4" data-testid="resume-card">
-            <div className="min-w-0">
-              <p className="eyebrow text-accent/80">Unfinished game</p>
-              <p className="mt-0.5 text-sm text-stone-200">{describeSaved(saved.raw)}</p>
-            </div>
-            <div className="flex gap-2">
-              <button
-                className="btn btn-ghost"
-                data-testid="discard-saved"
-                onClick={() => {
-                  clearSavedGame();
-                  setSavedVersion((v) => v + 1);
-                }}
-              >
-                Discard
-              </button>
-              <button className="btn btn-primary" data-testid="resume-saved" onClick={() => setGame({ setup: { ...saved.raw.setup, timeControl: null }, key: 0, resume: saved.rebuilt })}>
-                <Icon name="play" /> Resume
-              </button>
-            </div>
-          </div>
-        )}
-
-        <GameSetup
-          key={mode}
-          mode={mode}
-          onStart={(setup) => {
-            clearSavedGame();
-            setGame({ setup, key: 0, resume: null });
-          }}
-        />
-      </div>
+      <GameScreen
+        key={`${series}-${game.key}`}
+        setup={game.setup}
+        resume={game.resume}
+        onExitSetup={() => {
+          setSavedVersion((v) => v + 1);
+          setGame(null);
+        }}
+        onSwapSides={() => {
+          clearSavedGame();
+          setGame({ setup: { ...game.setup, black: game.setup.gold, gold: game.setup.black }, key: game.key + 1, resume: null });
+        }}
+      />
     );
   }
 
+  const start = () => {
+    if (draft.kind === 'online') {
+      navigate(`/room/${generateRoomSlug()}${series ? `?format=${draft.format}` : ''}`);
+      return;
+    }
+    clearSavedGame();
+    setGame({ setup: resolveSetup(draft), key: 0, resume: null });
+  };
+
+  // the strips preview who you are about to play
+  const mineIsGold = draft.kind === 'computer' && draft.side === 'GOLD';
+  const opponentLabel: SeatLabel =
+    draft.kind === 'computer'
+      ? { name: LEVEL_INFO[draft.bot].label, tag: 'Computer', seal: BOT_SEAL[draft.bot] }
+      : draft.kind === 'local'
+        ? { name: mineIsGold ? 'Black' : 'Gold', tag: 'Player 2' }
+        : { name: 'Your friend', tag: 'Online' };
+  const myLabel: SeatLabel = draft.kind === 'local' ? { name: 'Black', tag: 'Player 1' } : { name: 'You' };
+  const mySide = mineIsGold ? PlayerSide.GOLD : PlayerSide.BLACK;
+  const theirSide = mineIsGold ? PlayerSide.BLACK : PlayerSide.GOLD;
+  const idle = { ...preview, matchFormat: draft.format, status: GameStatus.NOT_STARTED };
+
+  const intro =
+    draft.kind === 'computer'
+      ? 'Pick your opponent, your side and a clock.'
+      : draft.kind === 'local'
+        ? 'Two players take turns on this screen. Pick a clock if you want one.'
+        : 'You’ll get a link to send to your friend.';
+
+  // The board is only a preview until the game starts: dim it and say so.
+  const notStarted = (
+    <div className="absolute inset-0 z-30 flex items-center justify-center rounded-[10px] bg-sumi-950/60 p-4 backdrop-blur-[1.5px]" data-testid="not-started">
+      <div className="panel-raised w-full max-w-[20rem] animate-pop-in p-5 text-center">
+        <span className="chip bg-sumi-600 text-paper-muted">Not started yet</span>
+        <h2 className="mt-3 font-brand text-2xl font-extrabold text-paper">{draft.kind === 'local' ? 'New local game' : series ? 'New Sumo series' : 'New game'}</h2>
+        <p className="mt-1.5 text-sm leading-relaxed text-paper-muted">
+          {intro} <span className="hidden lg:inline">Settings are on the right.</span>
+          <span className="lg:hidden">Settings are below the board.</span>
+        </p>
+        <button onClick={start} className="btn btn-primary mt-4 hidden w-full py-3 lg:flex" data-testid="overlay-start">
+          {ctaLabel(draft, series)}
+        </button>
+      </div>
+    </div>
+  );
+
+  const resumeCard = saved && (
+    <div className="rounded-lg bg-sumi-850 p-3 ring-1 ring-gold/30" data-testid="resume-card">
+      <p className="text-sm font-extrabold text-paper">Unfinished game</p>
+      <p className="mt-0.5 text-[13px] text-paper-muted">{describeSaved(saved.raw)}</p>
+      <div className="mt-3 flex gap-2">
+        <button className="btn btn-primary flex-1 py-1.5" data-testid="resume-saved" onClick={() => setGame({ setup: { ...saved.raw.setup, timeControl: null }, key: 0, resume: saved.rebuilt })}>
+          <Icon name="play" size={16} /> Resume
+        </button>
+        <button
+          className="btn btn-secondary py-1.5"
+          data-testid="discard-saved"
+          onClick={() => {
+            clearSavedGame();
+            setSavedVersion((v) => v + 1);
+          }}
+        >
+          Discard
+        </button>
+      </div>
+    </div>
+  );
+
   return (
-    <GameScreen
-      key={game.key}
-      setup={game.setup}
-      resume={game.resume}
-      onExitSetup={() => {
-        setSavedVersion((v) => v + 1);
-        setGame(null);
-      }}
-      onSwapSides={() => {
-        clearSavedGame();
-        setGame({ setup: { ...game.setup, black: game.setup.gold, gold: game.setup.black }, key: game.key + 1, resume: null });
-      }}
+    <GameLayout
+      top={<PlayerBar side={theirSide} label={opponentLabel} state={idle} showClock={false} />}
+      board={
+        <Board
+          state={idle}
+          perspective={mySide}
+          selected={null}
+          legalDestinations={[]}
+          symbolsEnabled={symbolsEnabled}
+          interactive={false}
+          onSquareClick={() => {}}
+          lastMove={null}
+          quiet
+        />
+      }
+      overlay={notStarted}
+      bottom={<PlayerBar side={mySide} label={myLabel} state={idle} showClock={false} />}
+      panel={<PlaySetup series={series} draft={draft} onChange={setDraft} onStart={start} resume={resumeCard} />}
     />
   );
 }

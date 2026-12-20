@@ -1,8 +1,9 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Coordinate, GameState, Move, PlayerSide, findTowerAt, getLegalMoves } from '@kamisado/engine';
+import { Coordinate, GameState, MatchFormat, Move, MoveType, PlayerSide, findTowerAt, getLegalMoves } from '@kamisado/engine';
 import type { ClientMessage, EmoteBroadcastMessage, EmoteId, PreferredSide, RoomStateMessage, ServerMessage } from '@kamisado/protocol';
 import { formatMove } from '../lib/notation.js';
 import { resolveSelection } from '../lib/mustMove.js';
+import { playPlace, playSumoPush, playVictory } from '../lib/sound.js';
 import type { HistoryEntry } from '../state/useKamisadoGame.js';
 
 function wsUrl(): string {
@@ -24,7 +25,7 @@ function getOrCreatePlayerId(): string {
 
 export type ConnectionStatus = 'CONNECTING' | 'OPEN' | 'CLOSED';
 
-export function useRoomConnection(roomId: string, playerName: string, preferredSide: PreferredSide) {
+export function useRoomConnection(roomId: string, playerName: string, preferredSide: PreferredSide, format?: MatchFormat) {
   const [status, setStatus] = useState<ConnectionStatus>('CONNECTING');
   const [roomState, setRoomState] = useState<RoomStateMessage | null>(null);
   const [lastError, setLastError] = useState<string | null>(null);
@@ -44,7 +45,7 @@ export function useRoomConnection(roomId: string, playerName: string, preferredS
 
     ws.onopen = () => {
       setStatus('OPEN');
-      const join: ClientMessage = { type: 'JOIN_ROOM', roomId, playerId, playerName, preferredSide };
+      const join: ClientMessage = { type: 'JOIN_ROOM', roomId, playerId, playerName, preferredSide, ...(format ? { format } : {}) };
       ws.send(JSON.stringify(join));
     };
     ws.onclose = () => setStatus('CLOSED');
@@ -72,11 +73,14 @@ export function useRoomConnection(roomId: string, playerName: string, preferredS
           stateAfter: msg.gameState,
         };
         moveCounter.current += 1;
+        if (msg.move.type === MoveType.SUMO_PUSH) playSumoPush();
+        else playPlace();
         setRoomState((prev) => (prev ? { ...prev, gameState: msg.gameState } : prev));
         setHistory((h) => [...h, entry]);
         setSelected(null);
         setLastError(null);
       } else if (msg.type === 'ROUND_FINISHED') {
+        playVictory();
         setSelected(null);
         setLastError(null);
         setRoomState((prev) => (prev ? { ...prev, gameState: msg.gameState } : prev));

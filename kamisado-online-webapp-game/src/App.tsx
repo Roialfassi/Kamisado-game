@@ -6,59 +6,84 @@ import Room from './pages/Room.js';
 import DailyPuzzle from './pages/DailyPuzzle.js';
 import Campaign from './pages/Campaign.js';
 import { SettingsMenu } from './components/SettingsMenu.js';
+import { Hanko } from './components/ui/Hanko.js';
 import { Icon, IconName } from './components/ui/Icon.js';
 import { useOnline } from './lib/useOnline.js';
+import { ShellProvider, useShell } from './lib/shell.js';
 
-const NAV: { to: string; match: string; label: string; icon: IconName }[] = [
-  { to: '/play?mode=ai', match: '/play', label: 'Play', icon: 'play' },
-  { to: '/campaign', match: '/campaign', label: 'Campaign', icon: 'trophy' },
-  { to: '/academy', match: '/academy', label: 'Learn', icon: 'book' },
-  { to: '/puzzle', match: '/puzzle', label: 'Puzzle', icon: 'calendar' },
-  { to: '/room', match: '/room', label: 'Online', icon: 'users' },
+const NAV: { to: string; match: (path: string) => boolean; label: string; icon: IconName }[] = [
+  { to: '/play', match: (p) => p.startsWith('/play') || p.startsWith('/room'), label: 'Play', icon: 'play' },
+  { to: '/series', match: (p) => p.startsWith('/series'), label: 'Sumo series', icon: 'layers' },
+  { to: '/campaign', match: (p) => p.startsWith('/campaign'), label: 'Campaign', icon: 'trophy' },
+  { to: '/puzzle', match: (p) => p.startsWith('/puzzle'), label: 'Puzzle', icon: 'puzzle' },
+  { to: '/academy', match: (p) => p.startsWith('/academy'), label: 'Learn', icon: 'book' },
 ];
 
-export default function App() {
-  const { pathname } = useLocation();
-  const isActive = (match: string) => pathname.startsWith(match);
+const LOGO = { kanji: '神', ink: '#c63a2b' };
+
+function OfflineChip() {
   const online = useOnline();
+  if (online) return null;
+  return (
+    <span className="chip bg-amber-500/15 text-amber-200" role="status" data-testid="offline-chip" title="You are offline: the computer, campaign and puzzles still work; online rooms need a connection.">
+      Offline
+    </span>
+  );
+}
+
+function Shell() {
+  const { pathname } = useLocation();
+  const { immersive } = useShell();
 
   return (
-    <div className="min-h-screen pb-16 sm:pb-0">
-      <header className="sticky top-0 z-30 border-b border-white/[0.07] bg-ink-900/70 backdrop-blur-xl">
-        <div className="mx-auto flex h-14 max-w-6xl items-center justify-between gap-3 px-4">
-          <Link to="/" className="flex items-center gap-2 font-brand text-[15px] font-black tracking-[0.18em] text-accent-soft">
-            <span className="grid h-7 w-7 place-items-center rounded-lg bg-accent/15 text-sm text-accent">神</span>
-            KAMISADO
-          </Link>
-          <nav className="hidden items-center gap-1 sm:flex" aria-label="Main">
-            {NAV.map((item) => (
+    <div className="min-h-screen lg:pl-[var(--sidebar-w)]">
+      {/* Desktop sidebar */}
+      <aside className="fixed inset-y-0 left-0 z-30 hidden w-[var(--sidebar-w)] flex-col bg-sumi-950 lg:flex" aria-label="Sidebar">
+        <Link to="/" className="flex h-16 items-center gap-2.5 px-4 xl:px-5" aria-label="Kamisado home">
+          <Hanko seal={LOGO} size={38} tilt />
+          <span className="hidden font-brand text-[22px] font-extrabold tracking-wide text-paper xl:inline">Kamisado</span>
+        </Link>
+        <nav className="mt-2 flex flex-col gap-0.5 px-2" aria-label="Main">
+          {NAV.map((item) => {
+            const active = item.match(pathname);
+            return (
               <Link
                 key={item.to}
                 to={item.to}
-                aria-current={isActive(item.match) ? 'page' : undefined}
-                className={`rounded-full px-3.5 py-1.5 text-sm font-medium transition ${
-                  isActive(item.match) ? 'bg-white/10 text-white' : 'text-stone-400 hover:bg-white/[0.06] hover:text-stone-100'
+                aria-current={active ? 'page' : undefined}
+                className={`group flex flex-col items-center gap-1 rounded-lg px-2 py-2.5 text-[11px] font-bold transition xl:flex-row xl:gap-3 xl:px-3 xl:text-[15px] ${
+                  active ? 'bg-sumi-850 text-paper' : 'text-paper-muted hover:bg-sumi-900 hover:text-paper'
                 }`}
               >
-                {item.label}
+                <Icon name={item.icon} size={22} className={active ? 'text-gold' : 'text-paper-faint transition group-hover:text-paper-muted'} />
+                <span className="truncate">{item.label}</span>
               </Link>
-            ))}
-          </nav>
-          <div className="flex items-center gap-2">
-            {!online && (
-              <span className="chip border-amber-400/40 bg-amber-500/10 text-amber-200" role="status" data-testid="offline-chip" title="You are offline: the AI, campaign and puzzles still work; online rooms need a connection.">
-                Offline
-              </span>
-            )}
-            <SettingsMenu />
-          </div>
+            );
+          })}
+        </nav>
+        <div className="mt-auto flex flex-col items-center gap-2 px-2 pb-4 xl:items-stretch">
+          <OfflineChip />
+          <SettingsMenu placement="sidebar" />
+        </div>
+      </aside>
+
+      {/* Phone/tablet top bar */}
+      <header className="sticky top-0 z-30 flex h-12 items-center justify-between gap-3 bg-sumi-950 px-3 lg:hidden">
+        <Link to="/" className="flex items-center gap-2" aria-label="Kamisado home">
+          <Hanko seal={LOGO} size={28} tilt />
+          <span className="font-brand text-lg font-extrabold tracking-wide text-paper">Kamisado</span>
+        </Link>
+        <div className="flex items-center gap-2">
+          <OfflineChip />
+          <SettingsMenu placement="topbar" />
         </div>
       </header>
 
-      <main>
+      <main className={immersive ? 'pb-16 lg:pb-0' : 'pb-20 lg:pb-0'}>
         <Routes>
           <Route path="/" element={<Home />} />
-          <Route path="/play" element={<Play />} />
+          <Route path="/play" element={<Play series={false} />} />
+          <Route path="/series" element={<Play series />} />
           <Route path="/campaign" element={<Campaign />} />
           <Route path="/academy" element={<Academy />} />
           <Route path="/room" element={<Room />} />
@@ -67,25 +92,33 @@ export default function App() {
         </Routes>
       </main>
 
-      {/* Phone tab bar (the header nav is hidden below `sm`). */}
-      <nav
-        className="fixed inset-x-0 bottom-0 z-30 flex border-t border-white/[0.08] bg-ink-900/85 pb-[env(safe-area-inset-bottom)] backdrop-blur-xl sm:hidden"
-        aria-label="Main"
-      >
-        {NAV.map((item) => (
-          <Link
-            key={item.to}
-            to={item.to}
-            aria-current={isActive(item.match) ? 'page' : undefined}
-            className={`flex flex-1 flex-col items-center gap-0.5 py-2 text-[11px] font-medium transition ${
-              isActive(item.match) ? 'text-accent' : 'text-stone-400'
-            }`}
-          >
-            <Icon name={item.icon} size={20} />
-            {item.label}
-          </Link>
-        ))}
-      </nav>
+      {/* Phone tab bar (a live game swaps it for its own action bar). */}
+      {!immersive && (
+        <nav className="fixed inset-x-0 bottom-0 z-30 flex bg-sumi-950 pb-[env(safe-area-inset-bottom)] lg:hidden" aria-label="Main">
+          {NAV.map((item) => {
+            const active = item.match(pathname);
+            return (
+              <Link
+                key={item.to}
+                to={item.to}
+                aria-current={active ? 'page' : undefined}
+                className={`flex flex-1 flex-col items-center gap-0.5 py-2 text-[11px] font-bold transition ${active ? 'text-paper' : 'text-paper-faint'}`}
+              >
+                <Icon name={item.icon} size={22} className={active ? 'text-gold' : ''} />
+                <span className="max-w-full truncate px-0.5">{item.label}</span>
+              </Link>
+            );
+          })}
+        </nav>
+      )}
     </div>
+  );
+}
+
+export default function App() {
+  return (
+    <ShellProvider>
+      <Shell />
+    </ShellProvider>
   );
 }

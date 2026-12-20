@@ -1,235 +1,356 @@
-import { useState } from 'react';
-import { useNavigate, useParams } from 'react-router-dom';
-import { GameStatus, PlayerSide } from '@kamisado/engine';
+import { useEffect, useState } from 'react';
+import { Navigate, useParams, useSearchParams } from 'react-router-dom';
+import { GameStatus, MATCH_FORMAT_POINTS, MatchFormat, Move, PlayerSide } from '@kamisado/engine';
 import type { PreferredSide } from '@kamisado/protocol';
 import { Board } from '../components/Board.js';
 import { EmoteToast, EmoteWheel } from '../components/EmoteWheel.js';
-import { MoveHistory } from '../components/MoveHistory.js';
+import { GameLayout, PanelHeader } from '../components/GameLayout.js';
+import { ReviewPanel, useReview } from '../components/GameReview.js';
+import { MoveHistory, MoveNav, MoveStrip } from '../components/MoveHistory.js';
 import { PlayerBar, SeatLabel } from '../components/PlayerBar.js';
-import { ReplayViewer } from '../components/ReplayViewer.js';
-import { RoundModal } from '../components/RoundModal.js';
-import { TurnBanner } from '../components/TurnBanner.js';
+import { ResultCard } from '../components/ResultCard.js';
 import { Icon } from '../components/ui/Icon.js';
 import { Segmented } from '../components/ui/Segmented.js';
 import { copyToClipboard } from '../lib/clipboard.js';
-import { FORMAT_LABELS, formatSummary } from '../lib/matchFormats.js';
-import { generateRoomSlug } from '../lib/roomSlug.js';
+import { personSeal } from '../lib/opponents.js';
+import { useImmersive } from '../lib/shell.js';
 import { useSymbolsEnabled } from '../lib/usePreferences.js';
 import { useRoomConnection } from '../multiplayer/useRoomConnection.js';
 
 export default function Room() {
   const { roomId } = useParams();
-  if (!roomId) return <CreateRoom />;
+  if (!roomId) return <Navigate to="/play?mode=online" replace />;
   return <JoinRoom roomId={roomId} />;
 }
 
-function CreateRoom() {
-  const navigate = useNavigate();
-  return (
-    <div className="mx-auto max-w-md px-4 py-12 sm:py-20">
-      <div className="glass p-8 text-center">
-        <span className="mx-auto grid h-14 w-14 place-items-center rounded-2xl bg-accent/15 text-accent ring-1 ring-accent/30">
-          <Icon name="users" size={26} />
-        </span>
-        <h1 className="mt-4 text-2xl font-extrabold tracking-tight text-white">Play a friend online</h1>
-        <p className="mt-2 text-sm text-stone-400">Get a one-click invite link and duel in real time - no account needed.</p>
-        <button className="btn btn-primary mt-6 w-full py-3 text-base" onClick={() => navigate(`/room/${generateRoomSlug()}`)} data-testid="create-room">
-          Create private room
-        </button>
-        <p className="mt-4 text-xs text-stone-500">
-          Requires the Kamisado room server (<code className="text-stone-400">packages/room-server</code>) to be running.
-        </p>
-      </div>
-    </div>
-  );
+function parseFormat(raw: string | null): MatchFormat | undefined {
+  return Object.values(MatchFormat).includes(raw as MatchFormat) ? (raw as MatchFormat) : undefined;
+}
+
+function useCopy(): [boolean, (text: string) => void] {
+  const [copied, setCopied] = useState(false);
+  return [
+    copied,
+    (text: string) => {
+      void copyToClipboard(text).then((ok) => {
+        if (!ok) return;
+        setCopied(true);
+        window.setTimeout(() => setCopied(false), 1500);
+      });
+    },
+  ];
 }
 
 const SIDE_OPTIONS: { value: PreferredSide; label: string }[] = [
-  { value: 'RANDOM', label: 'Random' },
+  { value: 'RANDOM', label: 'Any' },
   { value: 'BLACK', label: 'Black' },
   { value: 'GOLD', label: 'Gold' },
   { value: 'SPECTATOR', label: 'Watch' },
 ];
 
 function JoinRoom({ roomId }: { roomId: string }) {
-  const [name, setName] = useState('');
+  const [params] = useSearchParams();
+  const format = parseFormat(params.get('format'));
+  const [name, setName] = useState(() => window.localStorage.getItem('kamisado.playerName') ?? '');
   const [joined, setJoined] = useState(false);
   const [preferredSide, setPreferredSide] = useState<PreferredSide>('RANDOM');
+  const [copied, copy] = useCopy();
 
-  if (!joined) {
-    return (
-      <div className="mx-auto max-w-sm px-4 py-12 sm:py-20">
-        <div className="glass p-7">
-          <p className="eyebrow">Private room</p>
-          <h1 className="mt-1 break-all text-xl font-bold text-white">{roomId}</h1>
-          <p className="mt-1 text-xs text-stone-500">Share this page&apos;s URL to invite an opponent.</p>
-          <label className="eyebrow mt-6 block" htmlFor="player-name">
-            Your name
-          </label>
-          <input
-            id="player-name"
-            className="mt-2 w-full rounded-xl border border-white/10 bg-black/30 px-3.5 py-2.5 text-sm text-white outline-none transition placeholder:text-stone-500 focus:border-accent/60 focus:ring-2 focus:ring-accent/30"
-            placeholder="e.g. Hiro"
-            value={name}
-            onChange={(e) => setName(e.target.value)}
-            onKeyDown={(e) => {
-              if (e.key === 'Enter' && name.trim()) setJoined(true);
-            }}
-          />
-          <div className="mt-4">
-            <span className="eyebrow mb-2 block">Side</span>
+  const join = () => {
+    if (!name.trim()) return;
+    try {
+      window.localStorage.setItem('kamisado.playerName', name.trim());
+    } catch {
+      // storage unavailable: the name just isn't remembered
+    }
+    setJoined(true);
+  };
+
+  if (joined) return <RoomArena roomId={roomId} playerName={name.trim()} preferredSide={preferredSide} format={format} />;
+
+  return (
+    <div className="mx-auto max-w-md px-3 py-8 lg:py-16">
+      <div className="panel overflow-hidden">
+        <PanelHeader>
+          <div className="flex items-center gap-2.5">
+            <Icon name="globe" size={20} className="text-gold" />
+            <h1 className="text-[17px] font-extrabold text-paper">Private room</h1>
+          </div>
+        </PanelHeader>
+        <div className="space-y-5 p-4">
+          <div>
+            <p className="label">Invite link</p>
+            <div className="mt-2 flex gap-2">
+              <code className="min-w-0 flex-1 truncate rounded-lg bg-black/25 px-3 py-2.5 text-sm text-paper-muted">{window.location.href}</code>
+              <button className="btn btn-secondary shrink-0" onClick={() => copy(window.location.href)} data-testid="copy-invite">
+                <Icon name={copied ? 'check' : 'link'} size={16} /> {copied ? 'Copied' : 'Copy'}
+              </button>
+            </div>
+            <p className="mt-2 text-xs text-paper-faint">
+              Send this link to your friend. {format && format !== MatchFormat.SINGLE_ROUND ? `Sumo series, first to ${MATCH_FORMAT_POINTS[format]}.` : 'One game.'}
+            </p>
+          </div>
+          <div>
+            <label className="label" htmlFor="player-name">
+              Your name
+            </label>
+            <input id="player-name" className="text-input mt-2" placeholder="e.g. Hiro" value={name} maxLength={24} onChange={(e) => setName(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && join()} />
+          </div>
+          <div>
+            <span className="label mb-2 block">Side</span>
             <Segmented ariaLabel="Preferred side" value={preferredSide} onChange={setPreferredSide} options={SIDE_OPTIONS.map((o) => ({ ...o, testId: `side-${o.value}` }))} />
           </div>
-          <button disabled={!name.trim()} onClick={() => setJoined(true)} className="btn btn-primary mt-6 w-full py-3" data-testid="enter-arena">
-            Enter the arena
+        </div>
+        <div className="border-t border-sumi-500/60 bg-sumi-850/60 p-3">
+          <button disabled={!name.trim()} onClick={join} className="btn btn-primary btn-xl w-full" data-testid="enter-arena">
+            Join room
           </button>
         </div>
       </div>
-    );
-  }
-
-  return <RoomArena roomId={roomId} playerName={name} preferredSide={preferredSide} />;
+    </div>
+  );
 }
 
-function RoomArena({ roomId, playerName, preferredSide }: { roomId: string; playerName: string; preferredSide: PreferredSide }) {
-  const conn = useRoomConnection(roomId, playerName, preferredSide);
-  const [copied, setCopied] = useState(false);
-  const [showReplay, setShowReplay] = useState(false);
+function RoomArena({ roomId, playerName, preferredSide, format }: { roomId: string; playerName: string; preferredSide: PreferredSide; format?: MatchFormat }) {
+  useImmersive(true);
+  const conn = useRoomConnection(roomId, playerName, preferredSide, format);
+  const [copied, copy] = useCopy();
   const [symbolsEnabled] = useSymbolsEnabled();
+  const [viewPly, setViewPly] = useState<number | null>(null);
+  const [reviewing, setReviewing] = useState(false);
+  const [alt, setAlt] = useState<{ ply: number; move: Move } | null>(null);
+  const [resultKey, setResultKey] = useState<string | null>(null);
+  const [confirmResign, setConfirmResign] = useState(false);
+  const history = conn.history;
+  const review = useReview(conn.roundStartState ?? conn.roomState?.gameState ?? (null as never), history);
+
+  useEffect(() => {
+    setViewPly(null);
+    setAlt(null);
+    setConfirmResign(false);
+  }, [history.length]);
 
   if (conn.status === 'CLOSED') {
     return (
-      <div className="mx-auto max-w-md px-4 py-16 text-center">
-        <div className="glass p-8">
-          <p className="font-semibold text-white">Lost connection to the room server.</p>
-          <p className="mt-2 text-xs text-stone-400">
-            Make sure the room server is running (<code>npm run dev -w @kamisado/room-server</code>), then reload.
-          </p>
+      <div className="mx-auto max-w-md px-3 py-16">
+        <div className="panel p-6 text-center">
+          <p className="text-lg font-extrabold text-paper">Can&apos;t reach the game server</p>
+          <p className="mt-2 text-sm text-paper-muted">Check your connection, then reload to rejoin the room.</p>
+          {import.meta.env.DEV && (
+            <p className="mt-2 text-xs text-paper-faint">
+              Dev: start it with <code>npm run dev:room-server</code>.
+            </p>
+          )}
           <button className="btn btn-primary mt-5" onClick={() => window.location.reload()}>
-            <Icon name="refresh" /> Reload
+            <Icon name="refresh" size={18} /> Reload
           </button>
         </div>
       </div>
     );
   }
   if (!conn.roomState) {
-    return <div className="px-4 py-20 text-center text-stone-400">Connecting to room {roomId}…</div>;
+    return <div className="px-4 py-20 text-center font-semibold text-paper-muted">Joining room {roomId}…</div>;
   }
 
   const { gameState, blackPlayer, goldPlayer, spectatorCount, yourSide } = conn.roomState;
   const spectator = yourSide === 'SPECTATOR';
-  const blackName = blackPlayer?.name ?? 'Waiting for Black…';
-  const goldName = goldPlayer?.name ?? 'Waiting for Gold…';
+  const series = gameState.matchFormat !== MatchFormat.SINGLE_ROUND;
+  const finished = gameState.status !== GameStatus.IN_PROGRESS;
+  const matchOver = gameState.status === GameStatus.MATCH_OVER;
   const perspective = yourSide === PlayerSide.GOLD ? PlayerSide.GOLD : PlayerSide.BLACK;
   const top = perspective === PlayerSide.BLACK ? PlayerSide.GOLD : PlayerSide.BLACK;
-  const shareUrl = typeof window !== 'undefined' ? window.location.href : '';
 
   const labelFor = (side: PlayerSide): SeatLabel => {
     const seat = side === PlayerSide.BLACK ? blackPlayer : goldPlayer;
-    const name = side === PlayerSide.BLACK ? blackName : goldName;
-    const tags = [side === yourSide ? 'You' : null, seat && !seat.connected ? 'disconnected' : null].filter(Boolean);
-    return { name, tag: tags.length ? tags.join(' · ') : undefined };
+    if (!seat) return { name: 'Waiting…', tag: side === PlayerSide.BLACK ? 'Black' : 'Gold' };
+    const tags = [side === yourSide ? 'You' : null, !seat.connected ? 'disconnected' : null].filter(Boolean);
+    return { name: seat.name, tag: tags.join(' · ') || undefined, seal: personSeal(seat.name) };
   };
+  const black = labelFor(PlayerSide.BLACK);
+  const gold = labelFor(PlayerSide.GOLD);
+  const waiting = !blackPlayer || !goldPlayer;
 
   const disconnectedName =
     gameState.status === GameStatus.IN_PROGRESS && blackPlayer && !blackPlayer.connected
-      ? blackName
+      ? blackPlayer.name
       : gameState.status === GameStatus.IN_PROGRESS && goldPlayer && !goldPlayer.connected
-        ? goldName
+        ? goldPlayer.name
         : null;
 
-  const emoteSenderLabel = (() => {
-    if (!conn.lastEmote) return '';
-    if (conn.lastEmote.playerSide === PlayerSide.BLACK) return blackName;
-    if (conn.lastEmote.playerSide === PlayerSide.GOLD) return goldName;
-    return 'A spectator';
-  })();
+  const emoteSenderLabel = !conn.lastEmote ? '' : conn.lastEmote.playerSide === PlayerSide.BLACK ? black.name : conn.lastEmote.playerSide === PlayerSide.GOLD ? gold.name : 'A spectator';
 
-  const activeName = gameState.activePlayer === PlayerSide.BLACK ? blackName : goldName;
-  const lastMove = conn.history[conn.history.length - 1]?.move ?? null;
+  const live = viewPly === null;
+  const ply = viewPly ?? history.length;
+  const goTo = (next: number) => {
+    const c = Math.max(0, Math.min(history.length, next));
+    setViewPly(c === history.length ? null : c);
+    setAlt(null);
+  };
+  const roundStart = conn.roundStartState ?? gameState;
+  const displayState = live ? gameState : ply === 0 ? roundStart : history[ply - 1]!.stateAfter;
+  const displayLastMove = live ? (history[history.length - 1]?.move ?? null) : ply === 0 ? null : history[ply - 1]!.move;
+
+  const resultOpenKey = `${gameState.currentRound}-${gameState.status}`;
+  const showResult = finished && !!gameState.roundWinner && resultKey !== resultOpenKey && !reviewing;
+  const openReview = () => {
+    setReviewing(true);
+    setResultKey(resultOpenKey);
+    setViewPly(history.length > 0 ? 0 : null);
+  };
+
+  const nextRoundButton = (big: boolean) =>
+    !matchOver &&
+    (spectator ? (
+      <p className="text-center text-sm text-paper-muted">Waiting for a player to start the next round…</p>
+    ) : (
+      <button className={`btn btn-primary ${big ? 'w-full py-3' : 'flex-1'}`} onClick={conn.startNextRound} data-testid="start-next-round">
+        <Icon name="play" size={18} /> Start round {gameState.currentRound + 1}
+      </button>
+    ));
+
+  const panel = (
+    <>
+      <PanelHeader
+        right={
+          <button className="btn btn-secondary px-3 py-1.5 text-sm" onClick={() => copy(window.location.href)} data-testid="copy-invite">
+            <Icon name={copied ? 'check' : 'link'} size={15} /> {copied ? 'Copied' : 'Invite'}
+          </button>
+        }
+      >
+        <p className="truncate text-[15px] font-extrabold text-paper">{reviewing ? 'Game review' : `Room ${roomId}`}</p>
+        <p className="truncate text-xs font-semibold text-paper-faint">
+          {series ? `Sumo series · round ${gameState.currentRound} · first to ${MATCH_FORMAT_POINTS[gameState.matchFormat]}` : 'Single game'} · {spectatorCount} watching
+        </p>
+      </PanelHeader>
+
+      {waiting && !finished && (
+        <div className="m-3 rounded-lg bg-sumi-850 p-3 text-sm text-paper-muted ring-1 ring-gold/30">
+          <p className="font-bold text-paper">Waiting for your opponent</p>
+          <p className="mt-0.5">Send them the invite link. The game starts as soon as they join.</p>
+        </div>
+      )}
+
+      {reviewing ? (
+        <div className="scroll-thin min-h-0 flex-1 overflow-y-auto" data-testid="review-scroll">
+          <div className="px-3 pt-2">
+            <button className="btn btn-ghost px-2 py-1 text-sm" onClick={() => setReviewing(false)} data-testid="replay-close">
+              <Icon name="arrowLeft" size={16} /> Back to moves
+            </button>
+          </div>
+          <ReviewPanel review={review} history={history} ply={ply} onSelect={goTo} onShowBetter={(at, move) => { goTo(at); setAlt({ ply: at, move }); }} black={black} gold={gold} />
+          <div className="border-t border-sumi-500/60">
+            <MoveHistory history={history} current={ply} onSelect={goTo} verdicts={review.reviews?.map((r) => r.verdict)} scroll={false} />
+          </div>
+        </div>
+      ) : (
+        <div className="flex max-h-56 min-h-0 flex-1 flex-col lg:max-h-none">
+          <MoveHistory history={history} current={ply} onSelect={goTo} verdicts={review.reviews?.map((r) => r.verdict)} />
+        </div>
+      )}
+
+      <div className="space-y-2.5 border-t border-sumi-500/60 bg-sumi-850/60 p-3">
+        <MoveNav ply={ply} max={history.length} onGo={goTo} />
+        {!spectator && <EmoteWheel onSend={conn.sendEmote} />}
+        {!finished && !spectator && (
+          confirmResign ? (
+            <div className="flex items-center gap-2" data-testid="resign-confirm">
+              <span className="flex-1 text-sm font-semibold text-paper-muted">{series ? 'Give up this round?' : 'Resign the game?'}</span>
+              <button className="btn btn-secondary py-1.5" onClick={() => setConfirmResign(false)}>
+                Keep playing
+              </button>
+              <button className="btn btn-danger py-1.5" onClick={() => conn.resign(yourSide as PlayerSide)} data-testid="resign-yes">
+                Resign
+              </button>
+            </div>
+          ) : (
+            <button className="btn btn-secondary w-full" onClick={() => setConfirmResign(true)} disabled={waiting} data-testid="resign">
+              <Icon name="flag" size={17} /> Resign
+            </button>
+          )
+        )}
+        {finished && (
+          <div className="flex flex-wrap gap-2">
+            {nextRoundButton(false)}
+            {!reviewing && history.length > 0 && (
+              <button className="btn btn-secondary flex-1" onClick={openReview} data-testid="view-replay">
+                <Icon name="chart" size={18} /> Game review
+              </button>
+            )}
+          </div>
+        )}
+        {conn.lastError && <p className="text-xs text-red-300">{conn.lastError}</p>}
+      </div>
+    </>
+  );
 
   return (
-    <div className="mx-auto flex max-w-6xl flex-col items-center gap-4 px-4 py-4 sm:py-6 [--board-size:max(14rem,min(calc(100vw_-_5.5rem),calc(100dvh_-_440px),640px))]">
-      <div className="glass flex w-full flex-wrap items-center justify-between gap-2 px-4 py-2.5 text-sm text-stone-300">
-        <span className="flex items-center gap-2">
-          <span className="chip">Room</span>
-          <strong className="text-white">{roomId}</strong>
-          <span className="text-xs text-stone-500">
-            {spectatorCount} spectator{spectatorCount === 1 ? '' : 's'}
-          </span>
-        </span>
-        <span className="flex flex-wrap items-center gap-2">
-          {!spectator && <EmoteWheel onSend={conn.sendEmote} />}
-          <button
-            onClick={async () => {
-              if (await copyToClipboard(shareUrl)) {
-                setCopied(true);
-                window.setTimeout(() => setCopied(false), 1500);
-              }
-            }}
-            className="btn btn-ghost py-1.5"
-          >
-            {copied ? 'Copied!' : 'Copy invite link'}
-          </button>
-          {!spectator && gameState.status === GameStatus.IN_PROGRESS && (
-            <button onClick={() => conn.resign(yourSide as PlayerSide)} className="btn btn-danger py-1.5" data-testid="resign">
-              <Icon name="flag" size={15} /> Resign
-            </button>
-          )}
-        </span>
-      </div>
+    <>
       <EmoteToast emote={conn.lastEmote} senderLabel={emoteSenderLabel} />
-
-      {disconnectedName && (
-        <div className="w-full rounded-xl border border-amber-400/30 bg-amber-500/10 px-4 py-2 text-center text-sm text-amber-200">
-          {disconnectedName} disconnected - waiting up to 60s for them to reconnect before the round is forfeited.
-        </div>
-      )}
-
-      <div className="flex w-full flex-col items-center gap-5 lg:flex-row lg:items-start lg:justify-center lg:gap-8">
-        <div className="inline-flex flex-col items-stretch gap-2.5">
-          <PlayerBar side={top} label={labelFor(top)} state={gameState} showClock={false} />
-          <div className="relative self-center">
-            <Board
+      <GameLayout
+        mobileTop={<MoveStrip history={history} current={ply} onSelect={goTo} />}
+        top={<PlayerBar side={top} label={labelFor(top)} state={displayState} showClock={false} />}
+        board={
+          <Board
+            state={displayState}
+            perspective={perspective}
+            selected={live ? conn.selected : null}
+            legalDestinations={live ? conn.legalDestinations : []}
+            symbolsEnabled={symbolsEnabled}
+            interactive={live && !spectator && gameState.activePlayer === yourSide && !waiting}
+            onSquareClick={conn.selectSquare}
+            lastMove={displayLastMove}
+            hint={!live && alt && alt.ply === ply ? alt.move : null}
+            quiet={!live}
+          />
+        }
+        overlay={
+          showResult ? (
+            <ResultCard
               state={gameState}
-              perspective={perspective}
-              selected={conn.selected}
-              legalDestinations={conn.legalDestinations}
-              symbolsEnabled={symbolsEnabled}
-              interactive={!spectator && gameState.activePlayer === yourSide}
-              onSquareClick={conn.selectSquare}
-              lastMove={lastMove}
+              you={spectator ? null : (yourSide as PlayerSide)}
+              black={black}
+              gold={gold}
+              onClose={() => setResultKey(resultOpenKey)}
+              actions={
+                <>
+                  {nextRoundButton(true)}
+                  {history.length > 0 && (
+                    <button className="btn btn-secondary w-full py-3" onClick={openReview}>
+                      <Icon name="chart" size={18} /> Game review
+                    </button>
+                  )}
+                </>
+              }
             />
-            <RoundModal
-              state={gameState}
-              blackName={blackName}
-              goldName={goldName}
-              onStartNextRound={!spectator ? conn.startNextRound : undefined}
-              waitingText={spectator ? 'Waiting for a player to start the next round…' : undefined}
-              onReplay={conn.history.length > 0 ? () => setShowReplay(true) : undefined}
-            />
-          </div>
-          <PlayerBar side={perspective} label={labelFor(perspective)} state={gameState} showClock={false} />
-          <TurnBanner state={gameState} activeName={activeName} />
-        </div>
-
-        <aside className="flex w-full max-w-[34rem] flex-col gap-3 lg:w-72" aria-label="Match info">
-          <div className="glass p-4">
-            <p className="eyebrow">Match</p>
-            <div className="mt-2 flex items-baseline justify-between">
-              <span className="text-lg font-bold text-white">{FORMAT_LABELS[gameState.matchFormat]}</span>
-              <span className="text-sm text-stone-400">Round {gameState.currentRound}</span>
+          ) : !live ? (
+            <button type="button" onClick={() => goTo(history.length)} className="absolute bottom-2 left-1/2 z-40 -translate-x-1/2 rounded-full bg-sumi-900/90 px-3.5 py-1.5 text-xs font-bold text-paper shadow-lg ring-1 ring-white/10" data-testid="back-to-live">
+              {finished ? 'Final position' : 'Back to the game'}
+            </button>
+          ) : null
+        }
+        bottom={<PlayerBar side={perspective} label={labelFor(perspective)} state={displayState} showClock={false} />}
+        below={
+          disconnectedName && (
+            <div className="rounded-lg bg-amber-500/10 px-3 py-2 text-center text-sm font-semibold text-amber-200 ring-1 ring-amber-400/30">
+              {disconnectedName} lost connection. They have 60 seconds to come back before the round is forfeited.
             </div>
-            <p className="mt-0.5 text-xs text-stone-400">{formatSummary(gameState.matchFormat)}</p>
+          )
+        }
+        panel={panel}
+        mobileBar={
+          <div className="flex">
+            <button className="flex flex-1 flex-col items-center gap-0.5 py-2 text-[11px] font-bold text-paper-muted" onClick={() => copy(window.location.href)}>
+              <Icon name={copied ? 'check' : 'link'} size={22} /> Invite
+            </button>
+            <button className="flex flex-1 flex-col items-center gap-0.5 py-2 text-[11px] font-bold text-paper-muted disabled:opacity-30" disabled={ply === 0} onClick={() => goTo(ply - 1)}>
+              <Icon name="chevronLeft" size={22} /> Back
+            </button>
+            <button className="flex flex-1 flex-col items-center gap-0.5 py-2 text-[11px] font-bold text-paper-muted disabled:opacity-30" disabled={ply >= history.length} onClick={() => goTo(ply + 1)}>
+              <Icon name="chevronRight" size={22} /> Forward
+            </button>
           </div>
-          <MoveHistory history={conn.history} />
-        </aside>
-      </div>
-      {conn.lastError && <p className="text-xs text-red-400">{conn.lastError}</p>}
-
-      {showReplay && conn.roundStartState && (
-        <ReplayViewer initialState={conn.roundStartState} history={conn.history} onClose={() => setShowReplay(false)} />
-      )}
-    </div>
+        }
+      />
+    </>
   );
 }

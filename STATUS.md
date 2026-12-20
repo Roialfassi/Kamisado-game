@@ -123,12 +123,29 @@ switched back.
   a pulsing halo, in hotseat, vs-AI, online and puzzle play; on a free-choice
   opening move every movable tower gets a dashed ring; the turn banner names
   the forced colour. Last-move trail on the board.
-- **Modern dark-glass UI:** design tokens and primitives (glass surfaces, pill
-  buttons, segmented controls, modal, icon set), sticky header nav plus a phone
-  tab bar, a shared settings menu, player bars with score pips and clocks, a
-  board sized by one CSS variable so it fits the viewport (no horizontal
-  overflow at 390px on any page), towers that slide between squares
-  (`prefers-reduced-motion` disables it), contrast-aware legal-move dots.
+- **Game modes:** the main game (`/play`) is a **single game** - one round,
+  no Sumo towers. Multi-round play with Sumo promotion is its own mode, the
+  **Sumo series** (`/series`: Short to 3, Long to 7, Marathon to 15). Both offer
+  the computer, play locally (two players on one screen), or a friend online; online rooms default to a
+  single game, and a room created from `/series` carries its format
+  (`JOIN_ROOM.format`, read only by the joiner who creates the room).
+- **chess.com-style layout:** warm charcoal surfaces, a left sidebar on desktop
+  (icons only at 1024px, labels from 1280px), a top bar and tab bar on phones.
+  Every board screen shares one layout (`GameLayout`): player strips hugging a
+  board sized to the viewport, and a side panel of the same height. The colour
+  lock shows in the strip of the player to move ("Move Red"). Coordinates sit
+  inside the edge squares, move dots are flat and translucent so they never
+  read as tower gems, and towers can be dragged as well as clicked.
+- **Hanko avatars:** computer levels and campaign characters each have a
+  name-seal (one kanji in a coloured ink); online players get their initial.
+- **Move list and review:** two plies per row with tower-colour dots and the
+  stymie passes in between; click any move (or use the arrow keys / the
+  `|< < > >|` bar) to see that position. A finished round opens a result card
+  over the board (Rematch, Game review, New game); Game review runs in the side
+  panel - accuracy per side, the swing graph, verdict counts and badges on
+  each move. Resign is available in every game (it gives up the round in a series).
+- **Sound:** procedural wood-knock move sounds, a start bell, pass and victory
+  chimes, also in online rooms (still no audio assets).
 - An AI Dojo with **five levels** (Apprentice, Student, Ronin, Samurai, Dragon
   Master), powered by `packages/ai` and run in a Web Worker so the page never
   freezes (see "AI" below). Vs-bot games also have **Undo** (takes back your

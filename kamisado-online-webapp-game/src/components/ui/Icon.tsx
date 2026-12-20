@@ -57,6 +57,41 @@ const PATHS = {
     <path d="M6 9H4.5a2.5 2.5 0 010-5H6M18 9h1.5a2.5 2.5 0 000-5H18M4 22h16M10 14.66V17c0 .55-.47.98-1.97 1.9C7.2 19.42 7 20.5 7 22M14 14.66V17c0 .55.47.98 1.97 1.9.83.52 1.03 1.6 1.03 3.1M18 2H6v7a6 6 0 0012 0V2z" />
   ),
   chevronRight: <path d="M9 18l6-6-6-6" />,
+  chevronLeft: <path d="M15 18l-6-6 6-6" />,
+  chevronsLeft: <path d="M11 17l-5-5 5-5M18 17l-5-5 5-5" />,
+  chevronsRight: <path d="M13 17l5-5-5-5M6 17l5-5-5-5" />,
+  flip: <path d="M7 4v16M7 4L3 8M7 4l4 4M17 20V4M17 20l-4-4M17 20l4-4" />,
+  menu: <path d="M3 6h18M3 12h18M3 18h18" />,
+  home: <path d="M3 10.5L12 3l9 7.5V21h-6v-6H9v6H3z" />,
+  layers: <path d="M12 2l10 5-10 5L2 7zM2 17l10 5 10-5M2 12l10 5 10-5" />,
+  puzzle: <path d="M19.4 11H18V7a1 1 0 00-1-1h-4V4.6a2.6 2.6 0 10-5.2 0V6H4a1 1 0 00-1 1v3.8h1.4a2.7 2.7 0 010 5.4H3V20a1 1 0 001 1h3.8v-1.4a2.7 2.7 0 015.4 0V21H17a1 1 0 001-1v-4h1.4a2.5 2.5 0 000-5z" />,
+  chart: <path d="M3 3v18h18M7 15l4-4 3 3 6-7" />,
+  lock: (
+    <>
+      <rect x="4" y="11" width="16" height="10" rx="2" />
+      <path d="M8 11V7a4 4 0 018 0v4" />
+    </>
+  ),
+  link: <path d="M10 13a5 5 0 007.07 0l3-3a5 5 0 00-7.07-7.07l-1.5 1.5M14 11a5 5 0 00-7.07 0l-3 3a5 5 0 007.07 7.07l1.5-1.5" />,
+  check: <path d="M20 6L9 17l-5-5" />,
+  dice: (
+    <>
+      <rect x="3" y="3" width="18" height="18" rx="3" />
+      <path d="M8 8h.01M16 16h.01M12 12h.01" />
+    </>
+  ),
+  globe: (
+    <>
+      <circle cx="12" cy="12" r="10" />
+      <path d="M2 12h20M12 2a15 15 0 010 20M12 2a15 15 0 000 20" />
+    </>
+  ),
+  monitor: (
+    <>
+      <rect x="2" y="4" width="20" height="13" rx="2" />
+      <path d="M8 21h8M12 17v4" />
+    </>
+  ),
   undo: <path d="M3 7v6h6M21 17a9 9 0 00-15-6.7L3 13" />,
   lightbulb: <path d="M9 18h6M10 22h4M15 14c.2-1 .7-1.7 1.5-2.5A6 6 0 0012 2a6 6 0 00-4.5 9.5c.8.8 1.3 1.5 1.5 2.5" />,
   swap: <path d="M17 1l4 4-4 4M3 11V9a4 4 0 014-4h14M7 23l-4-4 4-4M21 13v2a4 4 0 01-4 4H3" />,
