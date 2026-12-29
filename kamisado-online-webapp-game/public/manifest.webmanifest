@@ -1,7 +1,7 @@
 {
-  "name": "Kamisado Online",
+  "name": "Kamisado (unofficial fan tribute)",
   "short_name": "Kamisado",
-  "description": "The deterministic Japanese strategy game of eight dragon towers - play offline against the AI, solve puzzles, or duel a friend online.",
+  "description": "A free, unofficial fan tribute to Kamisado, the board game designed by Peter Burley. Not linked to Burley Games.",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",

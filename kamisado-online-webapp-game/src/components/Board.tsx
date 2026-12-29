@@ -1,8 +1,9 @@
 import { CSSProperties, KeyboardEvent, PointerEvent, useRef, useState } from 'react';
 import { Color, Coordinate, GameState, MatchFormat, Move, MoveType, PlayerSide, SumoRank, Tower, findTowerAt } from '@kamisado/engine';
-import { COLOR_HEX, COLOR_KANJI, isDarkSquare } from '../lib/theme.js';
+import { COLOR_HEX, isDarkSquare } from '../lib/theme.js';
 import { getMustMoveTower, getPickableTowers } from '../lib/mustMove.js';
 import { TowerPiece } from './TowerPiece.js';
+import { Emblem } from './ui/Emblem.js';
 
 export interface BoardProps {
   state: GameState;
@@ -180,13 +181,13 @@ export function Board({
       className="relative inline-block select-none rounded-[10px] p-[5px] sm:p-1.5"
       style={{
         ...frameVars,
-        background: 'linear-gradient(160deg, #4a2a17 0%, #2c170c 60%, #1f1008 100%)',
+        background: 'linear-gradient(160deg, #3d4450 0%, #232830 55%, #14171c 100%)',
         boxShadow: '0 18px 40px -18px rgba(0,0,0,0.9), inset 0 1px 0 rgba(255,255,255,0.12), inset 0 -1px 0 rgba(0,0,0,0.5)',
       }}
     >
       <div
         ref={gridRef}
-        className="relative overflow-hidden rounded-[5px] bg-[#120803]"
+        className="relative overflow-hidden rounded-[5px] bg-[#101216]"
         style={{ width: 'var(--board-size)', height: 'var(--board-size)', touchAction: interactive ? 'none' : undefined }}
         role="grid"
         aria-label="Kamisado board. Use the arrow keys to move between squares and Enter to select."
@@ -256,18 +257,19 @@ export function Board({
                     }`}
                     style={{
                       backgroundColor: COLOR_HEX[color],
+                      backgroundImage: 'radial-gradient(circle at 32% 24%, rgba(255,255,255,0.16), transparent 58%), linear-gradient(135deg, transparent 55%, rgba(0,0,0,0.16))',
                       boxShadow: isSelected
                         ? 'inset 0 0 0 3px rgba(22,17,10,0.8), inset 0 0 0 6px #fff6cf'
                         : 'inset 1px 1px 0 rgba(255,255,255,0.16), inset -1px -1px 0 rgba(0,0,0,0.22)',
                     }}
                   >
-                    {/* kanji inscription (hidden under a tower or a move dot) */}
+                    {/* inlaid emblem (hidden under a tower or a move dot) */}
                     {!tower && !isDestination && (
                       <span
-                        className={`pointer-events-none absolute font-brand leading-none ${symbolsEnabled ? 'text-[calc(var(--board-size)/22)] font-extrabold opacity-75' : 'text-[calc(var(--board-size)/26)] font-bold opacity-[0.22]'}`}
+                        className={`pointer-events-none absolute ${symbolsEnabled ? 'w-[44%] opacity-50' : 'w-[40%] opacity-[0.18]'}`}
                         style={{ color: dark ? '#fff3d1' : '#1c0f08' }}
                       >
-                        {COLOR_KANJI[color]}
+                        <Emblem color={color} className="block w-full" />
                       </span>
                     )}
 

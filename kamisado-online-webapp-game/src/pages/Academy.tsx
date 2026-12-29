@@ -71,7 +71,7 @@ export default function Academy() {
     <GameLayout
       board={
         <div className="pointer-events-none">
-          <Board state={state} perspective={PlayerSide.BLACK} selected={null} legalDestinations={legal ?? []} symbolsEnabled={false} interactive={false} onSquareClick={() => {}} lastMove={null} />
+          <Board state={state} perspective={PlayerSide.BLACK} selected={null} legalDestinations={legal ?? []} symbolsEnabled interactive={false} onSquareClick={() => {}} lastMove={null} />
         </div>
       }
       panel={

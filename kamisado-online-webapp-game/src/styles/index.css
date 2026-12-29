@@ -6,17 +6,19 @@
   color-scheme: dark;
   --sidebar-w: 0px;
   --panel-w: 0px;
+  --banner-h: 2.75rem; /* the fan-project line; two lines of text on a phone */
   /* Phone/tablet: the board spans the screen, capped so the two player strips,
      the move strip and the action bar still fit without scrolling. */
-  --board-size: max(16rem, min(calc(100vw - 2.25rem), calc(100dvh - 17rem), 44rem));
+  --board-size: max(16rem, min(calc(100vw - 2.25rem), calc(100dvh - 17rem - var(--banner-h)), 44rem));
 }
 
 @media (min-width: 1024px) {
   :root {
     --sidebar-w: 76px;
+    --banner-h: 2rem;
     --panel-w: 22rem;
     /* Desktop: as tall as the viewport allows beside the sidebar and the panel. */
-    --board-size: max(20rem, min(calc(100dvh - 11rem), calc(100vw - var(--sidebar-w) - var(--panel-w) - 5.5rem), 60rem));
+    --board-size: max(20rem, min(calc(100dvh - 11rem - var(--banner-h)), calc(100vw - var(--sidebar-w) - var(--panel-w) - 5.5rem), 60rem));
   }
 }
 

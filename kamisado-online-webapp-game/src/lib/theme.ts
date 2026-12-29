@@ -1,38 +1,15 @@
 import { Color } from '@kamisado/engine';
 
+/** This project's own enamel palette (tuned so neighbouring hues also differ in lightness). */
 export const COLOR_HEX: Record<Color, string> = {
-  [Color.BROWN]: '#572600',
-  [Color.GREEN]: '#009157',
-  [Color.RED]: '#d23339',
-  [Color.YELLOW]: '#e3c301',
-  [Color.PINK]: '#d2719e',
-  [Color.PURPLE]: '#6f3787',
-  [Color.BLUE]: '#006bab',
-  [Color.ORANGE]: '#d77522',
-};
-
-/** Authentic Japanese / Chinese Kanji characters used in official Kamisado */
-export const COLOR_KANJI: Record<Color, string> = {
-  [Color.BROWN]: '褐',
-  [Color.GREEN]: '綠',
-  [Color.RED]: '紅',
-  [Color.YELLOW]: '黃',
-  [Color.PINK]: '桃',
-  [Color.PURPLE]: '紫',
-  [Color.BLUE]: '藍',
-  [Color.ORANGE]: '橙',
-};
-
-/** High-contrast accessibility glyphs / colorblind assistance symbols */
-export const COLOR_SYMBOL: Record<Color, string> = {
-  [Color.BROWN]: '褐', // Authentic Kanji
-  [Color.GREEN]: '綠',
-  [Color.RED]: '紅',
-  [Color.YELLOW]: '黃',
-  [Color.PINK]: '桃',
-  [Color.PURPLE]: '紫',
-  [Color.BLUE]: '藍',
-  [Color.ORANGE]: '橙',
+  [Color.BROWN]: '#6a3f27',
+  [Color.GREEN]: '#2b8a57',
+  [Color.RED]: '#c9362f',
+  [Color.YELLOW]: '#efc53d',
+  [Color.PINK]: '#eb9abb',
+  [Color.PURPLE]: '#6d4299',
+  [Color.BLUE]: '#2468b4',
+  [Color.ORANGE]: '#ec7f2b',
 };
 
 export const COLOR_LABEL: Record<Color, string> = {

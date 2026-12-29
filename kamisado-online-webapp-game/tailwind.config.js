@@ -28,16 +28,6 @@ export default {
         },
         hanko: '#c63a2b',
         jade: '#5bb784',
-        kamisado: {
-          brown: '#572600',
-          green: '#009157',
-          red: '#d23339',
-          yellow: '#e3c301',
-          pink: '#d2719e',
-          purple: '#6f3787',
-          blue: '#006bab',
-          orange: '#d77522',
-        },
       },
       fontFamily: {
         sans: ['Figtree', 'ui-sans-serif', 'system-ui', '-apple-system', 'Segoe UI', 'Roboto', 'sans-serif'],

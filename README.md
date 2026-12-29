@@ -1,73 +1,80 @@
-# Kamisado Digital Game Ecosystem
+# Kamisado: an unofficial fan tribute
 
-A modern, multi-platform digital adaptation of **Kamisado**, the award-winning abstract strategy board game created by **Peter Burley** in 2008.
+> **This is an unofficial, free fan project. It is not made by, endorsed by or linked to Burley Games or Peter Burley.**
+>
+> Kamisado was designed by **Peter Burley**. If you like it, please **[buy the real game from Burley Games](https://www.burleygames.com/shop)**.
 
+**[Play it in your browser](https://roialfassi.github.io/Kamisado-game/)**: free, with no account and nothing to install.
+
+## Credit where it's due
+
+**Game design: Peter Burley.** The rules, the board's colour layout and the name Kamisado are his work, first published in 2008. This project only adds a way to play in the browser, as a thank-you for a great game.
+
+### Buy the real game
+
+All of these go to Burley Games' own site. Check there for current price and stock.
+
+| Edition | |
+| :--- | :--- |
+| Everything in the shop | [burleygames.com/shop](https://www.burleygames.com/shop) |
+| Kamisado Original | [View](https://www.burleygames.com/product-page/take-it-easy) |
+| Kamisado Pocket (travel edition) | [View](https://www.burleygames.com/product-page/kamisado-pocket) |
+| Kamisado Max (double-sided, with a 10×10 board) | [View](https://www.burleygames.com/product-page/copy-of-kamisado-original) |
+| Korean Kamisado (with Monday to Sunday Games) | [View](https://www.burleygames.com/product-page/korean-kamisado) |
+
+The addresses for Original and Max look mismatched, but that is how the shop names those pages.
+
+### Artwork
+
+The towers, colour emblems and icon were drawn for this project. No artwork from the published game is included. Each colour has its own emblem, so the board can be read without relying on colour:
+
+| Brown | Green | Red | Yellow | Pink | Purple | Blue | Orange |
+| :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
+| Mountain | Leaf | Flame | Sun | Blossom | Moon | Waves | Fox |
+
+### Rights
+
+Kamisado and Burley Games belong to their respective owners. This project is free, sells nothing and claims no rights to the game. If you are a rights holder and want something changed or removed, please [open an issue](https://github.com/Roialfassi/Kamisado-game/issues).
+
+## The game in brief
+
+Two players, eight towers each, an 8×8 board in eight colours, and no luck.
+
+1. Towers move any distance straight or diagonally **forward**. They cannot jump, capture or move back.
+2. Black opens with any tower. After that, **the colour of the square you land on decides which tower your opponent must move**.
+3. The first to reach the opponent's home row wins the round.
+4. If your tower is blocked, you pass. If neither player can move, whoever made the last move loses the round.
+5. In a series, a winning tower becomes a **Sumo** tower, which moves less far but can push opposing towers back.
+
+One difference: after each round of a series, this site puts every tower back on its own colour, instead of using the published fill-from-left-or-right rule.
+
+## What's here
+
+- Play the computer at five levels, with hints and undo
+- Two players on one screen
+- Sumo series, a ten-opponent campaign, daily puzzles and five short lessons
+- Game review after each round
+- Works offline once loaded, by keyboard, and with a screen reader
+- Online rooms, which need the room server running; GitHub Pages does not host it
+
+## Development
+
+Needs Node 20 or later.
+
+```bash
+npm install
+npm run dev:web           # web app on http://localhost:5173
+npm run dev:room-server   # optional, for online rooms, on port 8787
+npm test                  # engine, computer player and web tests
+npm run build:web         # production build
 ```
-   ┌─────────────────────────────────────────────────────────────────┐
-   │                    KAMISADO DUAL ECOSYSTEM                      │
-   │        Zero Luck • Perfect Information • Pure Strategy          │
-   └─────────────────────────────────────────────────────────────────┘
-                                   │
-         ┌─────────────────────────┴─────────────────────────┐
-         ▼                                                   ▼
- [ kamisado-online-webapp-game ]              [ kamisado-android-app ]
- • Instant Zero-Install Browser Play          • Tactile Haptics & Snap Gestures
- • 1-Click Shareable Room Links               • 2-Player Tabletop Pass & Play
- • Ranked ELO Ladder & Clocks                 • Offline "Dragon's Ascent" Story
- • "Kamisado TV" Spectator Theater            • Push-Alert Asynchronous Turns
-```
 
----
+| Folder | Contents |
+| :--- | :--- |
+| [`kamisado-online-webapp-game/`](./kamisado-online-webapp-game/) | The web app (React, Vite, Tailwind) |
+| [`packages/engine/`](./packages/engine/) | Rules engine |
+| [`packages/ai/`](./packages/ai/) | Computer player and game review |
+| [`packages/protocol/`](./packages/protocol/), [`packages/room-server/`](./packages/room-server/) | Online rooms |
+| [`docs/`](./docs/) | Rules, data model and test specifications |
 
-## About Kamisado
-
-Kamisado is a deterministic, two-player game played on an 8×8 grid of 64 multicolored squares arranged in a Latin square (each row and column contains each of the 8 colors exactly once: **Brown, Green, Red, Yellow, Pink, Purple, Blue, Orange**).
-
-### Core Rules at a Glance
-1. **The Starting Ranks**: Each player commands 8 octagonal Dragon Towers matching the 8 colors. Black towers face Gold/White towers across the board.
-2. **Forward Movement Only**: Towers move any distance in a straight line forward or diagonally forward. No backward or sideways moves are permitted, and towers cannot jump or land on occupied squares.
-3. **The Color Constraint**: The opening player (Black) chooses any piece. After that, **each player must move the tower whose color matches the color of the square on which the opponent's previous move landed**.
-4. **Winning a Round**: The first player to successfully maneuver any tower into the opponent's home row wins the round.
-5. **Passes & Deadlocks**: If your designated tower cannot legally move forward, you must pass. If a cyclic chain of passes leaves neither player able to move (deadlock), the player who made the last physical move loses the round.
-6. **Sumo Mechanics (Match Play)**: In multi-round matches (Standard: 3 pts, Long: 7 pts, Marathon: 15 pts), victorious towers earn Sumo rings. Sumo towers can push adjacent opponent pieces backward into empty tiles, balanced by restricted forward movement range.
-
----
-
-## Repository Structure & Documentation
-
-This repository contains two dedicated, standalone projects designed to complement one another:
-
-| Project Directory | Purpose & Platform | Master Blueprint | Autonomous Gauntlet Loop |
-| :--- | :--- | :--- | :--- |
-| **[`kamisado-online-webapp-game/`](./kamisado-online-webapp-game/)** | Instant-access web arena for browser play, global matchmaking, and live spectating. | [PLAN.md](./kamisado-online-webapp-game/PLAN.md) | [GAUNTLET_LOOP.md](./kamisado-online-webapp-game/GAUNTLET_LOOP.md) |
-| **[`kamisado-android-app/`](./kamisado-android-app/)** | Tactile mobile companion with haptic feedback, face-to-face tabletop mode, and offline campaign. | [PLAN.md](./kamisado-android-app/PLAN.md) | [GAUNTLET_LOOP.md](./kamisado-android-app/GAUNTLET_LOOP.md) |
-
-### Core Developer Specifications
-To eliminate all ambiguity during implementation, the following foundational specifications are provided at the root:
-* 📐 **[`GAME_RULES_SPECIFICATION.md`](./GAME_RULES_SPECIFICATION.md)**: Precise mathematical 8×8 Latin square matrix, movement vectors, Stymie (Pass) state machine, deadlock adjudication, and multi-tier Sumo pushing mechanics.
-* 📦 **[`DATA_MODELS_AND_PROTOCOL_SPEC.md`](./DATA_MODELS_AND_PROTOCOL_SPEC.md)**: Shared TypeScript/JSON data models, pure state reducer interface contracts, real-time WebSocket schemas, and game record notation format.
-* 🧪 **[`TEST_SUITE_AND_EDGE_CASES.md`](./TEST_SUITE_AND_EDGE_CASES.md)**: Comprehensive 25-case automated test specification covering all movement edge cases, deadlock chains, and Sumo immunity hierarchies.
-
----
-
-## The Gauntlet Loop Methodology
-
-Both projects feature an autonomous **Gauntlet Loop** specification based on the agentic development methodology popularized by Matt Shumer. 
-
-Instead of manual, incremental prompting, the Gauntlet Loop drives autonomous build-and-critique cycles:
-* **The Lead Architect**: Decomposes phases into atomic feature modules.
-* **Specialist Builders**: Implement core rules, graphics, haptics, and networking.
-* **Harsh Blind Critics**: Evaluate outputs in a fresh, isolated context against real-world benchmarks (e.g., Lichess.org responsiveness, Polytopia tactile feel, 100% strict Burley Games rule fidelity). If any edge case or latency issue is found, the work is rejected and automatically refined.
-
-### How to Run a Gauntlet Loop
-1. Navigate to the desired project directory (`kamisado-online-webapp-game/` or `kamisado-android-app/`).
-2. Open `GAUNTLET_LOOP.md` and copy the prompt in **Section 5**.
-3. Paste the prompt into your AI coding assistant (Claude Code, Antigravity CLI, or IDE agent) to launch the autonomous development and validation cycle.
-
----
-
-## Shared Values & Player Experience
-
-* **100% Rule Integrity**: Strictly authentic to Peter Burley's official Burley Games tournament ruleset.
-* **Universal Accessibility**: Toggleable colorblind symbols (etched Kanji/geometric emblems) across all boards and towers.
-* **Zero Pay-to-Win**: Pure strategy and intellectual competition with no energy limits, stat boosts, or locked rulesets.
+Every push to `master` tests, builds and deploys the site through [GitHub Actions](./.github/workflows/deploy-pages.yml). To use online rooms on a hosted copy, run the room server somewhere and build with `VITE_ROOM_SERVER_URL` set to its address. [STATUS.md](./STATUS.md) records what has been built and tested.

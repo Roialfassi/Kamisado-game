@@ -7,9 +7,9 @@ import {
 } from './preferences.js';
 import { setMuted } from './sound.js';
 
-/** Colourblind/kanji symbols on the towers - shared by every screen. */
+/** Colour emblems on the towers - shared by every screen. */
 export function useSymbolsEnabled(): [boolean, (value: boolean) => void] {
-  const value = useSyncExternalStore(subscribePreferences, getStoredSymbolsEnabled, () => false);
+  const value = useSyncExternalStore(subscribePreferences, getStoredSymbolsEnabled, () => true);
   return [value, setStoredSymbolsEnabled];
 }
 

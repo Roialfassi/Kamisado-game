@@ -11,14 +11,14 @@
 
 ## 1. Executive Summary & Product Vision
 
-The **Kamisado Online Web App Game** is designed to be the premier, frictionless digital gateway to Peter Burley’s acclaimed abstract strategy board game. 
+The **Kamisado Online Web App Game** is an unofficial, free fan tribute to Peter Burley’s abstract strategy board game. It is not linked to Burley Games. 
 
 ### The Vision
 To deliver a universal, browser-based gaming experience that requires **zero installation**, zero barrier to entry, and allows any two players across the globe to begin an intellectual duel within seconds of sharing a web link. It blends an authentic Japanese/Zen aesthetic with modern, responsive web technology to serve both casual duelists and competitive ranked players.
 
 ### Core Experience Pillars
 1. **Frictionless & Instant Play**: No mandatory account registration or app downloads. One click creates a game room with a clean, shareable URL (`kamisado.gg/play/room-xyz`) that immediately seats the opponent upon opening.
-2. **Zen-Minimalist Visual Identity**: Rich lacquered mahogany surfaces, polished stone tiles, Japanese brush calligraphy accents, and smooth piece slide transitions that respect the focus and depth of abstract strategy gaming.
+2. **Zen-Minimalist Visual Identity**: Rich lacquered mahogany surfaces, polished stone tiles, original colour emblems, and smooth piece slide transitions that respect the focus and depth of abstract strategy gaming.
 3. **Competitive Rigor & Spectator Hub**: Professional time controls (Blitz, Rapid, Classical), ELO-rated matchmaking, live spectator lounges with low-latency broadcasts ("Kamisado TV"), and post-match interactive replay analysis.
 
 ---

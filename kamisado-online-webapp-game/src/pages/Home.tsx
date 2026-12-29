@@ -8,6 +8,7 @@ import { Hanko } from '../components/ui/Hanko.js';
 import { Icon, IconName } from '../components/ui/Icon.js';
 import { STAGES, currentStageIndex, loadBeaten } from '../lib/campaign.js';
 import { BOT_SEAL, stageSeal } from '../lib/opponents.js';
+import { BURLEY_SHOP, EDITIONS } from '../lib/links.js';
 import { getStreak, isSolvedToday } from '../lib/puzzleProgress.js';
 import { puzzleForToday } from '../puzzles/data.js';
 
@@ -89,7 +90,7 @@ export default function Home() {
   const beaten = useMemo(() => loadBeaten(), []);
   const nextIndex = currentStageIndex(beaten);
   const nextStage = STAGES[Math.min(nextIndex, STAGES.length - 1)]!;
-  const demoSize = 'max(15rem, min(calc(100vw - 2.25rem), calc(100dvh - 13rem), 36rem))';
+  const demoSize = 'max(15rem, min(calc(100vw - 2.25rem), calc(100dvh - 13rem - var(--banner-h)), 36rem))';
 
   return (
     <div className="mx-auto max-w-6xl px-3 pb-10 pt-4 lg:px-8 lg:pt-8">
@@ -97,7 +98,7 @@ export default function Home() {
         <div className="order-2 flex w-fit flex-col gap-1.5 lg:order-1" style={{ ['--board-size' as string]: demoSize }}>
           <PlayerBar side={PlayerSide.GOLD} label={{ name: 'Ronin', tag: 'Computer', seal: BOT_SEAL.RONIN }} state={demo.state} showClock={false} />
           <div className="pointer-events-none" aria-hidden="true">
-            <Board state={demo.state} perspective={PlayerSide.BLACK} selected={null} legalDestinations={[]} symbolsEnabled={false} interactive={false} onSquareClick={() => {}} lastMove={demo.lastMove} />
+            <Board state={demo.state} perspective={PlayerSide.BLACK} selected={null} legalDestinations={[]} symbolsEnabled interactive={false} onSquareClick={() => {}} lastMove={demo.lastMove} />
           </div>
           <PlayerBar side={PlayerSide.BLACK} label={{ name: 'Student', tag: 'Computer', seal: BOT_SEAL.STUDENT }} state={demo.state} showClock={false} />
         </div>
@@ -156,7 +157,37 @@ export default function Home() {
         </Link>
       </section>
 
-      <p className="mt-10 text-center text-xs text-paper-faint">Kamisado is a board game designed by Peter Burley.</p>
+      <section className="panel mt-3 grid gap-6 p-5 sm:p-7 lg:grid-cols-2 lg:gap-12" aria-labelledby="credits" data-testid="credits">
+        <div>
+          <h2 id="credits" className="font-brand text-3xl font-extrabold text-paper">
+            Kamisado is Peter Burley&apos;s game
+          </h2>
+          <p className="mt-3 leading-relaxed text-paper-muted">
+            Peter Burley designed Kamisado, and sells it through Burley Games. This site is a free tribute made by a fan. It is not made, endorsed by or linked to Peter Burley or Burley Games, and the towers, emblems and
+            icon here were drawn for this project.
+          </p>
+          <p className="mt-3 leading-relaxed text-paper-muted">If you enjoy playing here, buy the real one: it supports the person who invented it.</p>
+          <a href={BURLEY_SHOP} target="_blank" rel="noopener noreferrer" className="btn btn-primary mt-5" data-testid="buy-shop">
+            Visit the Burley Games shop
+          </a>
+        </div>
+        <div>
+          <ul className="flex flex-col gap-1">
+            {EDITIONS.map((e) => (
+              <li key={e.url}>
+                <a href={e.url} target="_blank" rel="noopener noreferrer" className="row-btn justify-between">
+                  <span>
+                    <span className="block font-extrabold text-paper">{e.name}</span>
+                    <span className="block text-[13px] text-paper-muted">{e.note}</span>
+                  </span>
+                  <span className="shrink-0 text-sm font-bold text-gold">View</span>
+                </a>
+              </li>
+            ))}
+          </ul>
+          <p className="mt-2 px-3 text-[13px] text-paper-muted">These open burleygames.com. Check there for price and stock.</p>
+        </div>
+      </section>
     </div>
   );
 }

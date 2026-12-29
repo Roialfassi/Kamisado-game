@@ -1,6 +1,8 @@
 import { GameState, GameStatus, MATCH_FORMAT_POINTS, MatchFormat, PlayerSide } from '@kamisado/engine';
 import type { Seal } from '../lib/opponents.js';
-import { COLOR_HEX, COLOR_KANJI, COLOR_LABEL, getContrastTextColor } from '../lib/theme.js';
+import { COLOR_HEX, COLOR_LABEL, getContrastTextColor } from '../lib/theme.js';
+import { TowerArt } from './TowerPiece.js';
+import { Emblem } from './ui/Emblem.js';
 import { Hanko } from './ui/Hanko.js';
 
 export interface SeatLabel {
@@ -18,28 +20,11 @@ function formatClock(ms: number): string {
   return `${minutes}:${seconds.toString().padStart(2, '0')}`;
 }
 
-/** A small octagonal token in the side's lacquer colour (echoes the towers). */
+/** A small plain tower in the side's material (echoes the pieces). */
 export function SideToken({ side, size = 30 }: { side: PlayerSide; size?: number }) {
-  const black = side === PlayerSide.BLACK;
   return (
-    <svg viewBox="0 0 40 40" width={size} height={size} aria-hidden="true" className="shrink-0">
-      <defs>
-        <linearGradient id={`tok-${side}`} x1="15%" y1="10%" x2="85%" y2="90%">
-          {black ? (
-            <>
-              <stop offset="0%" stopColor="#4a4a52" />
-              <stop offset="100%" stopColor="#0b0b0d" />
-            </>
-          ) : (
-            <>
-              <stop offset="0%" stopColor="#ffffff" />
-              <stop offset="100%" stopColor="#d8c9b2" />
-            </>
-          )}
-        </linearGradient>
-      </defs>
-      <polygon points="12,1 28,1 39,12 39,28 28,39 12,39 1,28 1,12" fill={`url(#tok-${side})`} stroke="#d4af37" strokeWidth="2" strokeLinejoin="round" />
-      <polygon points="14,8 26,8 32,14 32,26 26,32 14,32 8,26 8,14" fill="none" stroke={black ? 'rgba(212,175,55,0.4)' : 'rgba(120,95,60,0.4)'} strokeWidth="1.2" />
+    <svg viewBox="0 0 100 100" width={size} height={size} aria-hidden="true" className="shrink-0">
+      <TowerArt side={side} color={null} />
     </svg>
   );
 }
@@ -117,7 +102,7 @@ export function PlayerBar({
                   data-color={required}
                   data-turn-side={side}
                 >
-                  <span className="font-brand">{COLOR_KANJI[required]}</span> Move {COLOR_LABEL[required]}
+                  <Emblem color={required} className="h-3.5 w-3.5" /> Move {COLOR_LABEL[required]}
                 </span>
               ) : (
                 <span className="rounded bg-sumi-600 px-1.5 py-px text-xs font-bold text-paper" data-testid="required-color" data-color="any" data-turn-side={side}>

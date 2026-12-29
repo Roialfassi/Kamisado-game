@@ -53,7 +53,7 @@ export function setStoredMuted(value: boolean): void {
 }
 
 export function getStoredSymbolsEnabled(): boolean {
-  if (symbolsCache === null) symbolsCache = readBoolean(SYMBOLS_KEY, false);
+  if (symbolsCache === null) symbolsCache = readBoolean(SYMBOLS_KEY, true);
   return symbolsCache;
 }
 

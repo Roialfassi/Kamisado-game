@@ -1,12 +1,11 @@
 import { Color } from './types.js';
 
 /**
- * The authentic official 8x8 Kamisado color matrix, indexed [row][col]:
+ * The 8x8 Kamisado color matrix, indexed [row][col]:
  * - row 0 = Black's home row (file a [col 0] to file h [col 7])
  * - row 7 = Gold's home row
  *
- * This is the authentic, historical Latin-square layout designed by Peter Burley
- * (matching the official physical game and verified from the standard game board):
+ * This is the Latin-square layout designed by Peter Burley, as on the physical game:
  * - Exactly 180° rotational symmetry: color(r, c) === color(7-r, 7-c).
  * - The entire main diagonal from (0,0) to (7,7) is BROWN.
  * - Every row and column contains all 8 colors exactly once.

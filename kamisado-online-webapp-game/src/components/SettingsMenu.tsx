@@ -60,7 +60,7 @@ export function SettingsMenu({ placement }: { placement: 'sidebar' | 'topbar' })
           aria-label="Settings"
         >
           <Toggle label="Sound effects" hint={muted ? 'Muted' : 'On'} on={!muted} onChange={(next) => setMuted(!next)} testId="toggle-sound" />
-          <Toggle label="Colour symbols" hint="Kanji on every tower, for colourblind play" on={symbols} onChange={setSymbols} testId="toggle-symbols" />
+          <Toggle label="Colour symbols" hint="An emblem for each colour, for colourblind play" on={symbols} onChange={setSymbols} testId="toggle-symbols" />
         </div>
       )}
     </div>

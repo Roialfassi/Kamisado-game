@@ -1,6 +1,6 @@
 # Kamisado Data Models & Network Protocol Specification
 
-This document defines the shared TypeScript data models, pure state reducer contracts, and real-time network protocol schemas required for both the Web App and Android App implementations.
+This document defines the shared TypeScript data models, pure state reducer contracts, and real-time network protocol schemas used by the web app and the room server.
 
 ---
 
